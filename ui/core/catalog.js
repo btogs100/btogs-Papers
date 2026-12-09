@@ -75,19 +75,34 @@ var USER_SETTINGS = {
     ]
 };
 
+var CLOCK_STYLES = [
+    { id: "lock", name: "Lock screen" },
+    { id: "mond", name: "Mond" },
+    { id: "analog", name: "Analog" },
+    { id: "stacked", name: "Stacked" },
+    { id: "minimal", name: "Minimal" },
+    { id: "ring", name: "Ring" }
+];
+var DIGITAL = ["lock", "mond", "stacked", "minimal", "ring"];
+
 var CLOCK = [
     { key: "show", label: "Show clock", type: "bool", def: true },
-    { key: "use24h", label: "24-hour time", type: "bool", def: false },
-    { key: "showSeconds", label: "Show seconds", type: "bool", def: false },
+    { key: "style", label: "Style", type: "clockstyle", def: "lock" },
+    { key: "use24h", label: "24-hour time", type: "bool", def: false, when: { key: "style", is: DIGITAL } },
+    { key: "showSeconds", label: "Show seconds", type: "bool", def: false, when: { key: "style", is: ["lock", "mond", "minimal"] } },
+    { key: "analogSeconds", label: "Second hand", type: "bool", def: true, when: { key: "style", is: ["analog"] } },
+    { key: "analogMarks", label: "Dial marks", type: "choice", def: 0, options: ["Ticks", "Numbers", "Dots", "None"], when: { key: "style", is: ["analog"] } },
+    { key: "analogFace", label: "Dial background", type: "bool", def: true, when: { key: "style", is: ["analog"] } },
     { key: "showDate", label: "Show date", type: "bool", def: true },
-    { key: "showWeather", label: "Show temperature (Live Weather)", type: "bool", def: true },
+    { key: "showWeather", label: "Show temperature (Live Weather)", type: "bool", def: true, when: { key: "style", is: ["lock", "mond", "stacked", "analog", "ring"] } },
     { key: "shadow", label: "Soft shadow", type: "bool", def: true },
     { key: "font", label: "Font", type: "font", def: "" },
-    { key: "weight", label: "Weight", type: "choice", def: 1, options: ["Thin", "Light", "Regular", "Medium", "Semibold", "Bold"] },
+    { key: "weight", label: "Weight", type: "choice", def: 1, options: ["Thin", "Light", "Regular", "Medium", "Semibold", "Bold"], when: { key: "style", is: ["lock", "mond", "stacked", "analog", "ring"] } },
     { key: "size", label: "Size", type: "slider", def: 1.0, from: 0.4, to: 2.0, step: 0.05, percent: true },
     { key: "offsetY", label: "Vertical position", type: "slider", def: -0.08, from: -0.4, to: 0.4, step: 0.01 },
     { key: "opacity", label: "Opacity", type: "slider", def: 0.95, from: 0.2, to: 1.0, step: 0.05, percent: true },
-    { key: "color", label: "Color", type: "color", def: "#ffffff" }
+    { key: "color", label: "Color", type: "color", def: "#ffffff" },
+    { key: "accent", label: "Accent color", type: "color", def: "#00c4de", when: { key: "style", is: ["analog", "stacked", "ring"] } }
 ];
 
 var PERF = [

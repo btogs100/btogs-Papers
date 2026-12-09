@@ -12,7 +12,10 @@ built to barely touch performance on a 4 GB, 1.1 GHz Chromebook.
 - **Fluid**: soft flowing gradients (includes btogsOS cyan + orange). The lightest one.
 - **Rainy Window**: city lights through fogged glass with sliding raindrops
 - **Your own**: videos, GIFs, animated WebP, pictures
-- **Clock**: customizable lock-screen style clock over any wallpaper
+- **Clock faces** over any wallpaper: Lock screen, Mond (Rainmeter style), Analog, Stacked, Minimal, Ring,
+  each with its own options (font, weight, size, position, color, accent, dial marks, second hand...)
+
+![Clock faces](docs/screenshots/clocks.png)
 
 ## Install
 Download the package for your system from [Releases](../../releases) (or build it, below), unpack, and run `./install.sh`.

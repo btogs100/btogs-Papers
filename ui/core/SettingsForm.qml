@@ -21,6 +21,8 @@ ColumnLayout {
             required property var modelData
             readonly property var s: modelData
             readonly property var v: form.values && form.values[s.key] !== undefined ? form.values[s.key] : s.def
+            // rows can depend on another setting (e.g. analog-only options)
+            visible: s.type !== "clockstyle" && (!s.when || (form.values && s.when.is.indexOf(form.values[s.when.key] !== undefined ? form.values[s.when.key] : "lock") >= 0))
             Layout.fillWidth: true
             spacing: 12
 
@@ -89,7 +91,7 @@ ColumnLayout {
                 visible: row.s.type === "color"
                 spacing: 6
                 Repeater {
-                    model: row.s.type === "color" ? ["#ffffff", "#f5ecd7", "#bfe9ff", "#00e5ff", "#ff9e3d", "#ffd1e8", "#1b1f2a"] : []
+                    model: row.s.type === "color" ? ["#ffffff", "#f5ecd7", "#bfe9ff", "#00c4de", "#ff8a2b", "#ff5f7e", "#a78bfa", "#1b1f2a"] : []
                     delegate: Rectangle {
                         required property string modelData
                         width: 24; height: 24; radius: 12

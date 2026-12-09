@@ -222,7 +222,42 @@ ColumnLayout {
         // ---------------- Clock ----------------
         ColumnLayout {
             spacing: 10
-            Label { text: "A lock-screen style clock that sits on top of any wallpaper."; opacity: 0.7 }
+            Label { text: "A clock that sits on top of any wallpaper. Pick a face, then fine-tune it."; opacity: 0.7 }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 14
+                Repeater {
+                    model: Catalog.CLOCK_STYLES
+                    delegate: Item {
+                        id: sCard
+                        required property var modelData
+                        readonly property bool active: gallery.cfg.clock.style === modelData.id
+                        width: 168; height: 122
+                        Rectangle {
+                            id: sFrame
+                            width: 168; height: 95; radius: 10; clip: true
+                            color: "#151a24"
+                            border.width: sCard.active ? 3 : (sHover.hovered ? 1 : 0)
+                            border.color: sCard.active ? gallery.accent : "#80ffffff"
+                            Image {
+                                anchors.fill: parent
+                                anchors.margins: sFrame.border.width
+                                source: Qt.resolvedUrl("../../previews/clock-" + sCard.modelData.id + ".png")
+                                sourceSize: Qt.size(336, 190)
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                            }
+                            HoverHandler { id: sHover; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: gallery.setSection("clock", "style", sCard.modelData.id) }
+                        }
+                        Label {
+                            anchors.top: sFrame.bottom; anchors.topMargin: 5
+                            text: sCard.modelData.name
+                            font.weight: sCard.active ? Font.DemiBold : Font.Normal
+                        }
+                    }
+                }
+            }
             SettingsForm {
                 Layout.fillWidth: true
                 schema: Catalog.CLOCK

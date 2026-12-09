@@ -68,6 +68,11 @@ Item {
     Clock {
         anchors.fill: parent
         show: host.cfg.clock.show
+        style: host.cfg.clock.style
+        accent: host.cfg.clock.accent
+        analogSeconds: host.cfg.clock.analogSeconds
+        analogMarks: host.cfg.clock.analogMarks
+        analogFace: host.cfg.clock.analogFace
         use24h: host.cfg.clock.use24h
         showSeconds: host.cfg.clock.showSeconds
         showDate: host.cfg.clock.showDate
