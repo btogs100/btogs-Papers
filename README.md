@@ -54,7 +54,7 @@ build.sh         assembles dist/ packages      build-shaders.sh   recompiles sha
 ./build.sh                     # -> dist/live-wallpapers-{kde,budgie,ubuntu}/
 ./build-shaders.sh             # only after editing shader-src/ (pip install pyside6 gives pyside6-qsb)
 ```
-Pushing a tag like `v1.0` builds the packages and attaches them to a GitHub Release.
+Publishing a GitHub Release (Releases > Draft a new release > tag `v1.0`) builds the packages and attaches them to it.
 
 ![Live Weather](docs/screenshots/weather.png)
 

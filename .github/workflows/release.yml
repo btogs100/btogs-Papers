@@ -1,9 +1,12 @@
-# Builds the three install packages. On a version tag (v1.0, v1.1 ...) they are attached to a GitHub Release.
+# Builds the three install packages on every push to main (downloadable from the Actions run).
+# Publishing a GitHub Release (or pushing a v* tag) attaches them to that release.
 name: Build packages
 on:
   push:
     branches: [main]
     tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
 permissions:
   contents: write
