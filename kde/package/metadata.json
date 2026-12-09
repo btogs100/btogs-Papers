@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [ { "Name": "btogs" } ],
+        "Category": "",
+        "Description": "Live wallpapers for btogsOS: real weather sky, aurora, fluid gradients, rainy window, your own videos and GIFs, with a customizable clock.",
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "com.btogs.livewallpapers",
+        "License": "GPL-2.0-or-later",
+        "Name": "Live Wallpapers",
+        "Version": "2.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

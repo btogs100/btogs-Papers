@@ -1,0 +1,36 @@
+#!/bin/sh
+# Live Wallpapers for btogsOS look on Ubuntu (GNOME)
+#   livewall app      open the Live Wallpapers gallery
+#   livewall start    turn the live wallpaper on
+#   livewall stop     turn it off (your normal wallpaper comes back; stays off after login)
+#   livewall status
+UUID=btogs-live-wallpapers@btogs
+APPDIR="${XDG_DATA_HOME:-$HOME/.local/share}/btogs-livewallpapers"
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}/btogs-livewallpapers/config.json"
+
+# turn GNOME Shell extensions on/off by talking to the shell directly (works even when
+# the gnome-extensions helper isn't available); falls back to gnome-extensions
+shell_ext() {   # shell_ext Enable|Disable uuid
+    gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
+        --method "org.gnome.Shell.Extensions.${1}Extension" "$2" 2>/dev/null | grep -q true
+}
+
+QML=""
+for q in qml6 /usr/lib/qt6/bin/qml qml; do
+    if command -v "$q" >/dev/null 2>&1; then QML=$(command -v "$q"); break; fi
+done
+
+case "$1" in
+app)
+    [ -n "$QML" ] || { echo "Qt's qml runtime not found. Run: sudo apt install qml-qt6" >&2; exit 1; }
+    export QML_XHR_ALLOW_FILE_READ=1 QML_XHR_ALLOW_FILE_WRITE=1
+    if [ "$XDG_SESSION_TYPE" = "wayland" ]; then export QT_QPA_PLATFORM=wayland; fi
+    export QT_QUICK_CONTROLS_STYLE=Material QT_QUICK_CONTROLS_MATERIAL_THEME=Dark
+    export QT_QUICK_CONTROLS_MATERIAL_ACCENT="#00c4de" QT_QUICK_CONTROLS_MATERIAL_PRIMARY="#141922"
+    exec "$QML" "$APPDIR/ui/GalleryApp.qml" -- --config="$CFG"
+    ;;
+start)  rm -f "$(dirname "$CFG")/off"; shell_ext Enable "$UUID" >/dev/null 2>&1; echo "Live wallpaper on." ;;
+stop)   mkdir -p "$(dirname "$CFG")"; touch "$(dirname "$CFG")/off"; echo "Live wallpaper off (your normal wallpaper is back). Turn on again: livewall start" ;;
+status) if [ -f "$(dirname "$CFG")/off" ]; then echo off; else echo on; fi ;;
+*)      echo "usage: livewall app|start|stop|status" ;;
+esac

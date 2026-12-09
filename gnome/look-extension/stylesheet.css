@@ -1,0 +1,67 @@
+/* btogsOS look for GNOME Shell 46-49: dark glass top bar, cyan accents, orange highlights */
+
+#panel {
+  background-color: rgba(8, 12, 20, 0.80);
+  font-weight: 600;
+}
+#panel.unlock-screen, #panel.login-screen, #panel:overview {
+  background-color: transparent;
+}
+#panel .panel-button {
+  color: #eaf7fb;
+  border-radius: 99px;
+}
+#panel .panel-button:hover {
+  background-color: rgba(0, 196, 222, 0.16);
+}
+#panel .panel-button:active,
+#panel .panel-button:checked,
+#panel .panel-button:focus {
+  background-color: rgba(0, 196, 222, 0.30);
+  box-shadow: none;
+}
+/* activities "pill" */
+#panel .workspace-dot {
+  background-color: #00c4de;
+}
+
+/* quick settings */
+.quick-toggle:checked {
+  background-color: #00a9c4;
+  color: #031015;
+}
+.quick-toggle:checked:hover,
+.quick-toggle:checked:focus {
+  background-color: #17bcd6;
+}
+.quick-toggle-menu .header .icon.active {
+  background-color: #00a9c4;
+  color: #031015;
+}
+.toggle-switch:checked {
+  background-color: #00a9c4;
+}
+
+/* sliders and on-screen level bars */
+.slider, .level {
+  -barlevel-active-background-color: #00c4de;
+  -barlevel-overdrive-color: #ff8a2b;
+}
+
+/* calendar: today in btogsOS orange */
+.calendar .calendar-today,
+.calendar .calendar-today:selected {
+  background-color: #ff8a2b;
+  color: #1a0d02;
+}
+
+/* overview */
+.search-entry:focus {
+  border-color: #00c4de;
+}
+.workspace-thumbnail-indicator {
+  border-color: #00c4de;
+}
+.app-grid-running-dot {
+  background-color: #ff8a2b;
+}

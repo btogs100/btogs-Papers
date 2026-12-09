@@ -1,0 +1,7 @@
+{
+  "uuid": "btogsos-look@btogs",
+  "name": "btogsOS Look",
+  "description": "Gives GNOME Shell the btogsOS style: dark glass top bar with cyan and orange accents.",
+  "shell-version": ["46", "47", "48", "49"],
+  "version": 1
+}

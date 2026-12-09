@@ -1,0 +1,7 @@
+{
+  "uuid": "btogs-live-wallpapers@btogs",
+  "name": "Live Wallpapers (btogsOS)",
+  "description": "Live weather sky, aurora, fluid gradients, rainy window and your own videos/GIFs as the desktop wallpaper, with a customizable clock. Open the 'Live Wallpapers' app to choose.",
+  "shell-version": ["46", "47", "48", "49"],
+  "version": 1
+}

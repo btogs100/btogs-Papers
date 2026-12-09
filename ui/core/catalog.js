@@ -1,0 +1,177 @@
+.pragma library
+// Wallpaper library: built-in scenes, their settings, and the config format.
+//
+// Config (stored as one JSON string):
+// { active: "weather",
+//   scenes:  { <id>: { <setting>: value } },
+//   library: [ { id, kind: "video"|"image", name, path } ],
+//   clock:   { ... }, perf: { ... } }
+
+var HOURS = (function () {
+    var o = [{ label: "Real time", value: -1 }];
+    for (var h = 0; h < 24; h++) o.push({ label: (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM"), value: h });
+    return o;
+})();
+
+var FIT = [{ label: "Fill (crop)", value: 0 }, { label: "Fit", value: 1 }, { label: "Stretch", value: 2 }];
+
+var BUILTIN = [
+    {
+        id: "weather", name: "Live Weather", kind: "Live", qml: "WeatherScene.qml", thumb: "weather.png",
+        desc: "The real sky outside: sun, clouds, rain, snow, storms and stars.",
+        hasWeatherLine: true,
+        settings: [
+            { key: "city", label: "City", type: "text", def: "", hint: "Empty = detect automatically" },
+            { key: "fahrenheit", label: "Temperature in °F", type: "bool", def: true },
+            { key: "glassDrops", label: "Raindrops on the glass", type: "bool", def: true },
+            { key: "snowOnIcons", label: "Snow piles up on desktop icons", type: "bool", def: true },
+            { key: "rainDrips", label: "Water drips off desktop icons", type: "bool", def: true },
+            { key: "capOffset", label: "Snow cap height", type: "slider", def: 0.12, from: 0, to: 0.4, step: 0.01 },
+            { key: "weatherOverride", label: "Preview weather", type: "choice", def: 0,
+              options: ["Live weather", "Clear", "Partly cloudy", "Cloudy", "Drizzle", "Rain", "Thunderstorm", "Snow", "Fog"] },
+            { key: "hourOverride", label: "Preview time of day", type: "choice", def: -1, options: HOURS }
+        ]
+    },
+    {
+        id: "aurora", name: "Aurora", kind: "Live", qml: "ShaderScene.qml", shader: "aurora", thumb: "aurora.png",
+        desc: "Northern lights over mountains and a still lake.", fps: 15, scales: [0.5, 0.7, 1.0],
+        settings: [
+            { key: "palette", label: "Colors", type: "choice", def: 0, options: ["Emerald", "Violet", "btogsOS cyan & orange", "Rose"] },
+            { key: "speed", label: "Speed", type: "slider", def: 1.0, from: 0.2, to: 2.5, step: 0.05 },
+            { key: "amount", label: "Brightness", type: "slider", def: 1.0, from: 0.3, to: 1.6, step: 0.05 }
+        ]
+    },
+    {
+        id: "fluid", name: "Fluid", kind: "Live", qml: "ShaderScene.qml", shader: "fluid", thumb: "fluid.png",
+        desc: "Soft, slowly flowing color gradients. The lightest wallpaper.", fps: 12, scales: [0.35, 0.5, 0.75],
+        settings: [
+            { key: "palette", label: "Colors", type: "choice", def: 0, options: ["btogsOS", "Sunset", "Ocean", "Lavender", "Midnight"] },
+            { key: "speed", label: "Speed", type: "slider", def: 1.0, from: 0.2, to: 3.0, step: 0.05 },
+            { key: "amount", label: "Grain", type: "slider", def: 0.5, from: 0.0, to: 1.0, step: 0.05 }
+        ]
+    },
+    {
+        id: "rainywindow", name: "Rainy Window", kind: "Live", qml: "ShaderScene.qml", shader: "rainywindow", thumb: "rainywindow.png",
+        desc: "City lights through a rain-covered window at night.", fps: 20, scales: [0.5, 0.75, 1.0],
+        settings: [
+            { key: "palette", label: "Lights", type: "choice", def: 0, options: ["Warm city", "Neon", "Cool blue"] },
+            { key: "amount", label: "Rain", type: "slider", def: 0.7, from: 0.1, to: 1.0, step: 0.05 },
+            { key: "speed", label: "Speed", type: "slider", def: 1.0, from: 0.3, to: 2.0, step: 0.05 },
+            { key: "detail", label: "Fog on the glass", type: "slider", def: 0.6, from: 0.0, to: 1.0, step: 0.05 }
+        ]
+    }
+];
+
+var USER_SETTINGS = {
+    video: [
+        { key: "fit", label: "Fit", type: "choice", def: 0, options: FIT },
+        { key: "speed", label: "Playback speed", type: "slider", def: 1.0, from: 0.25, to: 2.0, step: 0.05 },
+        { key: "dim", label: "Dim", type: "slider", def: 0.0, from: 0.0, to: 0.7, step: 0.05 }
+    ],
+    image: [
+        { key: "fit", label: "Fit", type: "choice", def: 0, options: FIT },
+        { key: "slowZoom", label: "Slow zoom (Ken Burns)", type: "bool", def: false },
+        { key: "dim", label: "Dim", type: "slider", def: 0.0, from: 0.0, to: 0.7, step: 0.05 }
+    ]
+};
+
+var CLOCK = [
+    { key: "show", label: "Show clock", type: "bool", def: true },
+    { key: "use24h", label: "24-hour time", type: "bool", def: false },
+    { key: "showSeconds", label: "Show seconds", type: "bool", def: false },
+    { key: "showDate", label: "Show date", type: "bool", def: true },
+    { key: "showWeather", label: "Show temperature (Live Weather)", type: "bool", def: true },
+    { key: "shadow", label: "Soft shadow", type: "bool", def: true },
+    { key: "font", label: "Font", type: "font", def: "" },
+    { key: "weight", label: "Weight", type: "choice", def: 1, options: ["Thin", "Light", "Regular", "Medium", "Semibold", "Bold"] },
+    { key: "size", label: "Size", type: "slider", def: 1.0, from: 0.4, to: 2.0, step: 0.05, percent: true },
+    { key: "offsetY", label: "Vertical position", type: "slider", def: -0.08, from: -0.4, to: 0.4, step: 0.01 },
+    { key: "opacity", label: "Opacity", type: "slider", def: 0.95, from: 0.2, to: 1.0, step: 0.05, percent: true },
+    { key: "color", label: "Color", type: "color", def: "#ffffff" }
+];
+
+var PERF = [
+    { key: "quality", label: "Quality", type: "choice", def: 1, options: ["Low (fastest)", "Balanced", "High"] },
+    { key: "maxFps", label: "Max frame rate", type: "choice", def: 24,
+      options: [{ label: "12 fps", value: 12 }, { label: "15 fps", value: 15 }, { label: "24 fps", value: 24 }, { label: "30 fps", value: 30 }] },
+    { key: "pauseCovered", label: "Pause when a maximized or fullscreen window covers the desktop", type: "bool", def: true },
+    { key: "battery", label: "On battery", type: "choice", def: 1,
+      options: ["Keep running", "Lower frame rate", "Pause animation"] }
+];
+
+function defaultsOf(schema) {
+    var o = {};
+    for (var i = 0; i < schema.length; i++) o[schema[i].key] = schema[i].def;
+    return o;
+}
+function withDefaults(schema, values) {
+    var o = defaultsOf(schema);
+    if (values) for (var k in values) o[k] = values[k];
+    return o;
+}
+
+function defaults() {
+    return { version: 1, active: "weather", scenes: {}, library: [], clock: defaultsOf(CLOCK), perf: defaultsOf(PERF) };
+}
+
+function parse(json) {
+    var c = null;
+    try { c = json ? JSON.parse(json) : null; } catch (e) { c = null; }
+    var d = defaults();
+    if (!c || typeof c !== "object") return d;
+    return {
+        version: 1,
+        active: c.active || d.active,
+        scenes: c.scenes || {},
+        library: c.library || [],
+        clock: withDefaults(CLOCK, c.clock),
+        perf: withDefaults(PERF, c.perf)
+    };
+}
+
+function fileName(path) {
+    var s = decodeURIComponent(String(path));
+    s = s.substring(s.lastIndexOf("/") + 1);
+    var dot = s.lastIndexOf(".");
+    return dot > 0 ? s.substring(0, dot) : s;
+}
+function isAnimated(path) { return /\.(gif|webp|apng)$/i.test(String(path)); }
+function kindOfPath(path) {
+    return /\.(mp4|webm|mkv|mov|m4v|avi|ogv)$/i.test(String(path)) ? "video" : "image";
+}
+
+// every selectable wallpaper (built-ins first, then the user's own files)
+function entries(cfg) {
+    var out = BUILTIN.slice();
+    var lib = cfg && cfg.library ? cfg.library : [];
+    for (var i = 0; i < lib.length; i++) {
+        var u = lib[i];
+        out.push({
+            id: u.id, name: u.name || fileName(u.path), kind: u.kind === "video" ? "Video" : (isAnimated(u.path) ? "GIF" : "Image"),
+            qml: u.kind === "video" ? "VideoScene.qml" : "ImageScene.qml",
+            path: u.path, user: true, video: u.kind === "video",
+            thumb: u.kind === "video" ? "" : u.path,
+            desc: decodeURIComponent(String(u.path)).replace("file://", ""),
+            settings: USER_SETTINGS[u.kind === "video" ? "video" : "image"]
+        });
+    }
+    return out;
+}
+
+function entry(cfg, id) {
+    var all = entries(cfg);
+    for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
+    return all[0];
+}
+
+function settingsFor(cfg, e) {
+    if (!e) return {};
+    return withDefaults(e.settings || [], cfg.scenes ? cfg.scenes[e.id] : null);
+}
+
+function optionValue(opt, index) {
+    return (typeof opt === "object" && opt !== null) ? opt.value : index;
+}
+function optionLabel(opt) {
+    return (typeof opt === "object" && opt !== null) ? opt.label : opt;
+}

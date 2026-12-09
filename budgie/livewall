@@ -1,0 +1,84 @@
+#!/bin/sh
+# Live Wallpapers for btogsOS (Budgie / labwc)
+#   livewall start     start the wallpaper engine (also run at login)
+#   livewall stop      stop it and bring back the normal Budgie wallpaper
+#   livewall restart
+#   livewall app       open the Live Wallpapers gallery
+#   livewall status
+APPDIR="${XDG_DATA_HOME:-$HOME/.local/share}/btogs-livewallpapers"
+CFGDIR="${XDG_CONFIG_HOME:-$HOME/.config}/btogs-livewallpapers"
+CFG="$CFGDIR/config.json"
+RUN="${XDG_RUNTIME_DIR:-/tmp}/btogs-livewallpapers"
+STATE="$RUN/covered"
+
+QML=""
+for q in qml6 /usr/lib/qt6/bin/qml qml; do
+    if command -v "$q" >/dev/null 2>&1; then QML=$(command -v "$q"); break; fi
+done
+[ -n "$QML" ] || { echo "Qt's qml runtime not found. Run: sudo pacman -S qt6-declarative" >&2; exit 1; }
+
+export QML_XHR_ALLOW_FILE_READ=1 QML_XHR_ALLOW_FILE_WRITE=1
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland}"
+
+mkdir -p "$RUN" "$CFGDIR"
+[ -s "$CFG" ] || echo '{"active":"weather"}' > "$CFG"
+
+running() { [ -f "$RUN/engine.pid" ] && kill -0 "$(cat "$RUN/engine.pid")" 2>/dev/null; }
+
+stop_engine() {
+    for p in engine helper watchdog; do
+        [ -f "$RUN/$p.pid" ] && kill "$(cat "$RUN/$p.pid")" 2>/dev/null
+        rm -f "$RUN/$p.pid"
+    done
+}
+
+restore_swaybg() {
+    pgrep -x swaybg >/dev/null 2>&1 && return
+    command -v swaybg >/dev/null 2>&1 || return
+    uri=$(gsettings get org.gnome.desktop.background picture-uri 2>/dev/null | tr -d "'")
+    img=$(printf '%s' "$uri" | sed 's|^file://||')
+    if [ -n "$img" ] && [ -f "$img" ]; then
+        setsid swaybg -i "$img" -m fill >/dev/null 2>&1 &
+    fi
+}
+
+case "$1" in
+start)
+    stop_engine
+    echo 0 > "$STATE"
+    # pauses the wallpaper under maximized/fullscreen windows (optional helper)
+    setsid python3 "$APPDIR/covered-helper.py" "$STATE" >/dev/null 2>&1 &
+    echo $! > "$RUN/helper.pid"
+    setsid "$QML" "$APPDIR/ui/Renderer.qml" -- --config="$CFG" --state="$STATE" >"$RUN/engine.log" 2>&1 &
+    echo $! > "$RUN/engine.pid"
+    # Budgie draws its normal wallpaper with swaybg on the same layer: keep it out of the way
+    (
+        while kill -0 "$(cat "$RUN/engine.pid" 2>/dev/null)" 2>/dev/null; do
+            pkill -x swaybg 2>/dev/null
+            sleep 5
+        done
+    ) >/dev/null 2>&1 &
+    echo $! > "$RUN/watchdog.pid"
+    echo "Live Wallpapers started."
+    ;;
+stop)
+    stop_engine
+    restore_swaybg
+    echo "Live Wallpapers stopped."
+    ;;
+restart)
+    "$0" stop >/dev/null; "$0" start
+    ;;
+app)
+    running || "$0" start >/dev/null
+    export QT_QUICK_CONTROLS_STYLE=Material QT_QUICK_CONTROLS_MATERIAL_THEME=Dark
+    export QT_QUICK_CONTROLS_MATERIAL_ACCENT="#00c4de" QT_QUICK_CONTROLS_MATERIAL_PRIMARY="#141922"
+    exec "$QML" "$APPDIR/ui/GalleryApp.qml" -- --config="$CFG"
+    ;;
+status)
+    if running; then echo "running"; else echo "stopped"; fi
+    ;;
+*)
+    echo "usage: livewall start|stop|restart|app|status"
+    ;;
+esac

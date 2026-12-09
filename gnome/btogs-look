@@ -1,0 +1,137 @@
+#!/bin/sh
+# btogsOS look for Ubuntu (GNOME 46-49)
+#   btogs-look apply    dark mode, cyan accents, bottom dock, btogsOS top bar + wallpaper
+#   btogs-look revert   put everything back exactly as it was
+BACKUP="${XDG_CONFIG_HOME:-$HOME/.config}/btogs-livewallpapers/look-backup.txt"
+GTK4="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css"
+GTK3="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/gtk.css"
+BEGIN="/* >>> btogsOS look >>> */"
+END="/* <<< btogsOS look <<< */"
+LOOKEXT=btogsos-look@btogs
+DOCK=org.gnome.shell.extensions.dash-to-dock
+IFACE=org.gnome.desktop.interface
+
+KEYS="$IFACE color-scheme
+$IFACE gtk-theme
+$IFACE icon-theme
+$IFACE accent-color
+$DOCK dock-position
+$DOCK extend-height
+$DOCK dock-fixed
+$DOCK autohide
+$DOCK intellihide
+$DOCK dash-max-icon-size
+$DOCK transparency-mode
+$DOCK background-opacity
+$DOCK custom-background-color
+$DOCK background-color
+$DOCK running-indicator-style
+$DOCK show-apps-at-top
+$DOCK click-action
+$DOCK custom-theme-shrink
+org.gnome.desktop.background picture-uri
+org.gnome.desktop.background picture-uri-dark
+org.gnome.desktop.screensaver picture-uri
+org.gnome.shell enabled-extensions"
+
+# turn GNOME Shell extensions on/off by talking to the shell directly (works even when
+# the gnome-extensions helper isn't available); falls back to gnome-extensions
+shell_ext() {   # shell_ext Enable|Disable uuid
+    gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
+        --method "org.gnome.Shell.Extensions.${1}Extension" "$2" 2>/dev/null | grep -q true
+}
+
+has_key() { gsettings writable "$1" "$2" >/dev/null 2>&1; }
+put() { has_key "$1" "$2" && gsettings set "$1" "$2" "$3" 2>/dev/null; return 0; }
+
+strip_css() {
+    [ -f "$1" ] || return 0
+    awk -v b="$BEGIN" -v e="$END" '$0==b{skip=1;next} $0==e{skip=0;next} !skip' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
+}
+
+gnome_major() { gnome-shell --version 2>/dev/null | sed 's/[^0-9.]//g' | cut -d. -f1; }
+
+case "$1" in
+apply)
+    mkdir -p "$(dirname "$BACKUP")"
+    if [ ! -f "$BACKUP" ]; then
+        echo "$KEYS" | while read -r s k; do
+            has_key "$s" "$k" && printf '%s %s %s\n' "$s" "$k" "$(gsettings get "$s" "$k")"
+        done > "$BACKUP"
+    fi
+    put $IFACE color-scheme "'prefer-dark'"
+    if [ "$(gnome_major)" -ge 47 ] 2>/dev/null && has_key $IFACE accent-color; then
+        put $IFACE accent-color "'teal'"
+    fi
+    # Ubuntu's Yaru accent variants (Ubuntu 24.04 uses these for app colors)
+    [ -d /usr/share/themes/Yaru-prussiangreen-dark ] && put $IFACE gtk-theme "'Yaru-prussiangreen-dark'"
+    [ -d /usr/share/icons/Yaru-prussiangreen ] && put $IFACE icon-theme "'Yaru-prussiangreen'"
+    # btogsOS still wallpaper: shown on the lock screen, and whenever the live wallpaper is off
+    WP="${XDG_DATA_HOME:-$HOME/.local/share}/btogs-livewallpapers/btogsos-wallpaper.jpg"
+    if [ -f "$WP" ]; then
+        put org.gnome.desktop.background picture-uri "'file://$WP'"
+        put org.gnome.desktop.background picture-uri-dark "'file://$WP'"
+        put org.gnome.desktop.screensaver picture-uri "'file://$WP'"
+    fi
+    # floating bottom dock, hides when a window needs the space (great on small screens)
+    put $DOCK dock-position "'BOTTOM'"
+    put $DOCK extend-height false
+    put $DOCK dock-fixed false
+    put $DOCK autohide true
+    put $DOCK intellihide true
+    put $DOCK dash-max-icon-size 40
+    put $DOCK transparency-mode "'FIXED'"
+    put $DOCK background-opacity 0.6
+    put $DOCK custom-background-color true
+    put $DOCK background-color "'#0b111c'"
+    put $DOCK running-indicator-style "'DOTS'"
+    put $DOCK show-apps-at-top false
+    put $DOCK click-action "'minimize-or-previews'"
+    put $DOCK custom-theme-shrink true
+    # cyan accent for GTK apps
+    mkdir -p "$(dirname "$GTK4")" "$(dirname "$GTK3")"
+    strip_css "$GTK4"; strip_css "$GTK3"
+    cat >> "$GTK4" <<CSS
+$BEGIN
+@define-color accent_color #2fd0e6;
+@define-color accent_bg_color #00a9c4;
+@define-color accent_fg_color #ffffff;
+:root { --accent-bg-color: #00a9c4; --accent-fg-color: #ffffff; --accent-color: #2fd0e6; }
+$END
+CSS
+    cat >> "$GTK3" <<CSS
+$BEGIN
+@define-color theme_selected_bg_color #00a9c4;
+@define-color theme_selected_fg_color #ffffff;
+$END
+CSS
+    # the top bar style (clear it from disabled-extensions first: that list wins)
+    dis=$(gsettings get org.gnome.shell disabled-extensions 2>/dev/null)
+    case "$dis" in *"'$LOOKEXT'"*)
+        gsettings set org.gnome.shell disabled-extensions "$(printf '%s' "$dis" | sed -e "s/'$LOOKEXT', //" -e "s/, '$LOOKEXT'//" -e "s/'$LOOKEXT'//")" ;;
+    esac
+    shell_ext Enable "$LOOKEXT" || gnome-extensions enable "$LOOKEXT" 2>/dev/null || {
+        cur=$(gsettings get org.gnome.shell enabled-extensions)
+        case "$cur" in *"$LOOKEXT"*) ;; *)
+            if [ "$cur" = "@as []" ]; then new="['$LOOKEXT']"; else new=$(printf '%s' "$cur" | sed "s/]\$/, '$LOOKEXT']/"); fi
+            gsettings set org.gnome.shell enabled-extensions "$new" ;;
+        esac
+    }
+    echo "btogsOS look applied. (Undo any time with: btogs-look revert)"
+    ;;
+revert)
+    shell_ext Disable "$LOOKEXT" || gnome-extensions disable "$LOOKEXT" 2>/dev/null || true
+    if [ -f "$BACKUP" ]; then
+        while read -r s k v; do
+            [ "$k" = "enabled-extensions" ] && continue   # keep the user's extension list as it is now
+            [ -n "$v" ] && gsettings set "$s" "$k" "$v" 2>/dev/null
+        done < "$BACKUP"
+        rm -f "$BACKUP"
+    fi
+    strip_css "$GTK4"; strip_css "$GTK3"
+    echo "Original look restored."
+    ;;
+*)
+    echo "usage: btogs-look apply|revert"
+    ;;
+esac
