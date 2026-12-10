@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>btogsOS Live Wallpaper Engine</title>
+<meta name="description" content="Live wallpapers for btogsOS (KDE and Budgie) and Ubuntu: real weather sky, aurora, fluid gradients, rainy window, your own videos, clock faces, and snow that piles up on your icons.">
+<meta name="theme-color" content="#0b111c">
+<style>
+  :root {
+    --bg: #070a12; --panel: #0e1420; --line: rgba(255,255,255,0.08);
+    --text: #eaf2f8; --muted: #93a1b3; --cyan: #00c4de; --orange: #ff8a2b;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, "Noto Sans", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* nav */
+  nav { position: fixed; inset: 0 0 auto 0; z-index: 10; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+        background: rgba(7,10,18,0.55); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 22px; height: 60px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text); letter-spacing: 0.2px; }
+  .logo i { width: 24px; height: 24px; border-radius: 7px; background: linear-gradient(120deg, var(--cyan), var(--orange)); display: inline-block; }
+  nav .links { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
+  nav .links a { color: var(--muted); }
+  nav .links a:hover { color: var(--text); text-decoration: none; }
+  @media (max-width: 720px) { nav .links a:not(.gh) { display: none; } }
+
+  /* hero */
+  .hero { position: relative; height: 100vh; min-height: 620px; overflow: hidden; display: grid; place-items: center; text-align: center; }
+  #fluid { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(transparent, var(--bg)); }
+  .hero-inner { position: relative; z-index: 2; padding: 0 24px; }
+  .hero .date { font-weight: 600; font-size: 20px; opacity: 0.95; text-shadow: 0 2px 12px rgba(0,0,0,0.35); }
+  .hero .time { font-weight: 200; font-size: clamp(96px, 17vw, 190px); line-height: 1; letter-spacing: -3px; text-shadow: 0 4px 30px rgba(0,0,0,0.3); }
+  .hero h1 { margin: 28px 0 8px; font-size: clamp(26px, 4vw, 40px); font-weight: 700; letter-spacing: -0.5px; }
+  .hero p { margin: 0 auto; max-width: 620px; color: #d5e1ec; font-size: 18px; }
+  .cta { margin-top: 30px; display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; border-radius: 999px; font-weight: 600; font-size: 16px; border: 1px solid transparent; }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); }
+  .btn.primary { background: var(--cyan); color: #031015; }
+  .btn.ghost { border-color: rgba(255,255,255,0.35); color: var(--text); background: rgba(255,255,255,0.06); }
+
+  section { padding: 96px 0; }
+  .kicker { color: var(--orange); font-weight: 700; letter-spacing: 2px; font-size: 13px; text-transform: uppercase; }
+  h2 { font-size: clamp(28px, 3.6vw, 40px); margin: 8px 0 14px; letter-spacing: -0.5px; line-height: 1.15; }
+  .lead { color: var(--muted); font-size: 18px; max-width: 680px; margin: 0; }
+
+  .shot { width: 100%; border-radius: var(--radius); border: 1px solid var(--line); display: block; box-shadow: 0 30px 80px rgba(0,0,0,0.45); }
+  .grid { display: grid; gap: 22px; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g2 { grid-template-columns: 1.1fr 1fr; align-items: center; gap: 56px; }
+  @media (max-width: 900px) { .g3, .g2 { grid-template-columns: 1fr; } }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; }
+  .card h3 { margin: 6px 0 8px; font-size: 19px; }
+  .card p { margin: 0; color: var(--muted); }
+  .dot { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; background: rgba(0,196,222,0.12); }
+
+  .wallpapers { margin-top: 40px; }
+  ul.ticks { list-style: none; padding: 0; margin: 22px 0 0; }
+  ul.ticks li { padding-left: 30px; position: relative; margin: 10px 0; color: #cfdae6; }
+  ul.ticks li::before { content: ""; position: absolute; left: 4px; top: 9px; width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 0 4px rgba(0,196,222,0.15); }
+
+  /* downloads */
+  .dl .card { display: flex; flex-direction: column; gap: 10px; }
+  .dl .card .tag { font-size: 13px; color: var(--orange); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .dl .card .btn { margin-top: auto; justify-content: center; }
+  code, pre { font-family: ui-monospace, "JetBrains Mono", "Ubuntu Mono", Menlo, monospace; }
+  pre { background: #05080e; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow-x: auto; font-size: 14px; color: #cfe9ef; margin: 6px 0 0; }
+  .note { color: var(--muted); font-size: 14px; }
+
+  .tabs { display: flex; gap: 8px; margin: 30px 0 18px; flex-wrap: wrap; }
+  .tabs button { background: transparent; border: 1px solid var(--line); color: var(--muted); padding: 9px 16px; border-radius: 999px; font: inherit; cursor: pointer; }
+  .tabs button.on { color: #031015; background: var(--cyan); border-color: var(--cyan); font-weight: 600; }
+  .tab { display: none; } .tab.on { display: block; }
+  ol.steps { padding-left: 22px; } ol.steps li { margin: 12px 0; }
+
+  .perf { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 30px; }
+  .perf div { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .perf b { display: block; font-size: 28px; color: var(--cyan); }
+  .perf span { color: var(--muted); font-size: 14px; }
+  @media (max-width: 800px) { .perf { grid-template-columns: repeat(2, 1fr); } }
+
+  footer { border-top: 1px solid var(--line); padding: 34px 0 50px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#"><i></i> btogsOS Live Wallpapers</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#clocks">Clocks</a>
+      <a href="#weather">Weather</a>
+      <a href="#download">Download</a>
+      <a class="gh" href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <canvas id="fluid" aria-hidden="true"></canvas>
+  <div class="hero-inner">
+    <div class="date" id="date">&nbsp;</div>
+    <div class="time" id="time">&nbsp;</div>
+    <h1>Live wallpapers for btogsOS</h1>
+    <p>The real sky outside, northern lights, rain on a window, your own videos, with a clock you can make your own. Built to barely touch a 4&nbsp;GB Chromebook.</p>
+    <div class="cta">
+      <a class="btn primary" href="#download">Download</a>
+      <a class="btn ghost" href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine">View on GitHub</a>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <div class="kicker">The gallery</div>
+    <h2>Pick a wallpaper. Make it yours.</h2>
+    <p class="lead">A Lively-style app for Linux. Browse the library, click to apply, and tune every wallpaper. Add your own videos, GIFs and pictures too.</p>
+    <div class="wallpapers"><img class="shot" src="screenshots/gallery.png" alt="The Live Wallpapers gallery app with Aurora, Rainy Window and Fluid wallpapers" loading="lazy"></div>
+    <div class="grid g3" style="margin-top:34px">
+      <div class="card"><div class="dot">☁️</div><h3>Live Weather</h3><p>A physically based sky that follows the real sun and moon, with ray-marched clouds, rain, snow, fog, storms and stars.</p></div>
+      <div class="card"><div class="dot">🌌</div><h3>Aurora, Fluid, Rainy Window</h3><p>Northern lights over a still lake, soft flowing gradients in btogsOS cyan and orange, and city lights through rain-covered glass.</p></div>
+      <div class="card"><div class="dot">🎞️</div><h3>Your own files</h3><p>Videos, GIFs, animated WebP and pictures, with fit, speed, dim and a slow Ken Burns zoom.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="clocks" style="padding-top:20px">
+  <div class="wrap grid g2">
+    <div>
+      <div class="kicker">Clock faces</div>
+      <h2>Six faces, every detail adjustable</h2>
+      <p class="lead">Lock screen, a Rainmeter-style Mond, a clean analog dial, Stacked, Minimal and Ring. Each one works over any wallpaper.</p>
+      <ul class="ticks">
+        <li>Font, weight, size, position, opacity, color and accent</li>
+        <li>Analog: ticks, numbers or dots, second hand, dial background</li>
+        <li>Shows the temperature when weather is synced</li>
+      </ul>
+    </div>
+    <img class="shot" src="screenshots/clocks.png" alt="Six clock faces: lock screen, Mond, analog, stacked, minimal and ring" loading="lazy">
+  </div>
+</section>
+
+<section id="weather" style="padding-top:20px">
+  <div class="wrap grid g2">
+    <img class="shot" src="screenshots/weather-effects.png" alt="Rain on the Aurora wallpaper, snow on Fluid, a thunderstorm on Rainy Window, and snowy Live Weather" loading="lazy">
+    <div>
+      <div class="kicker">Real weather</div>
+      <h2>Synced to the weather outside</h2>
+      <p class="lead">Turn on weather effects for any wallpaper. When it rains where you are, it rains on your desktop.</p>
+      <ul class="ticks">
+        <li>Rain, drizzle, snow, fog and lightning, or pick a fixed weather</li>
+        <li>Raindrops on the glass and storm darkening</li>
+        <li>Location found automatically, or type your city</li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap grid g2" style="margin-top:70px">
+    <div>
+      <div class="kicker">Physics</div>
+      <h2>Snow piles up. Rain bounces off.</h2>
+      <p class="lead">Snow settles on the clock's letters and on your desktop icons while it snows, then melts away. Raindrops splash off their tops.</p>
+    </div>
+    <img class="shot" src="screenshots/physics.png" alt="Snow piled on clock digits and desktop icons, and rain splashing" loading="lazy">
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <div class="kicker">Download</div>
+    <h2>Pick your system</h2>
+    <p class="lead">Each package includes everything plus an install script. Downloads come from the newest release on GitHub.</p>
+    <div class="grid g3 dl" style="margin-top:32px">
+      <div class="card">
+        <div class="tag">btogsOS · Debian</div>
+        <h3>KDE Plasma 6</h3>
+        <p>Built into Plasma. The gallery is the wallpaper settings page.</p>
+        <a class="btn primary" href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine/releases/latest/download/live-wallpapers-kde.tar.gz">Download for KDE</a>
+      </div>
+      <div class="card">
+        <div class="tag">btogsOS · Arch</div>
+        <h3>Budgie 10.10</h3>
+        <p>A small engine on the Wayland background layer, plus the gallery app.</p>
+        <a class="btn primary" href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine/releases/latest/download/live-wallpapers-budgie.tar.gz">Download for Budgie</a>
+      </div>
+      <div class="card">
+        <div class="tag">Ubuntu 24.04+</div>
+        <h3>GNOME 46–49</h3>
+        <p>A GNOME Shell extension, plus an optional btogsOS look for Ubuntu.</p>
+        <a class="btn primary" href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine/releases/latest/download/live-wallpapers-ubuntu.tar.gz">Download for Ubuntu</a>
+      </div>
+    </div>
+    <p class="note" style="margin-top:14px">Links not working yet? Grab the files from the <a href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine/releases">Releases page</a>.</p>
+
+    <div class="tabs" role="tablist">
+      <button class="on" data-tab="kde">KDE</button>
+      <button data-tab="budgie">Budgie</button>
+      <button data-tab="ubuntu">Ubuntu</button>
+    </div>
+    <div class="card">
+      <div class="tab on" id="tab-kde">
+        <ol class="steps">
+          <li>Unpack and install, which also switches your wallpaper:
+            <pre>tar xf live-wallpapers-kde.tar.gz
+cd live-wallpapers-kde
+./install.sh --set</pre></li>
+          <li>Open <b>Live Wallpapers</b> from the app menu to pick and customize.</li>
+          <li>Optional, for your own videos: <code>sudo apt install qml6-module-qtmultimedia</code></li>
+        </ol>
+      </div>
+      <div class="tab" id="tab-budgie">
+        <ol class="steps">
+          <li>Unpack and install (it adds a few Qt packages with pacman):
+            <pre>tar xf live-wallpapers-budgie.tar.gz
+cd live-wallpapers-budgie
+./install.sh</pre></li>
+          <li>Open <b>Live Wallpapers</b> from the Budgie menu. Changes apply instantly, and it starts at login.</li>
+          <li>Turn it off any time with <code>livewall stop</code>.</li>
+        </ol>
+      </div>
+      <div class="tab" id="tab-ubuntu">
+        <ol class="steps">
+          <li>Unpack and install (it adds a few Qt packages with apt, and offers the btogsOS look):
+            <pre>tar xf live-wallpapers-ubuntu.tar.gz
+cd live-wallpapers-ubuntu
+./install.sh</pre></li>
+          <li>Log out and back in once, then open <b>Live Wallpapers</b>.</li>
+          <li>Undo the look with <code>btogs-look revert</code>, and turn off the wallpaper with <code>livewall stop</code>.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:10px">
+  <div class="wrap">
+    <div class="kicker">Light by design</div>
+    <h2>Made for a 1.1 GHz Chromebook</h2>
+    <p class="lead">The expensive sky is rendered into an image every few minutes. Each frame is one cheap pass, and the frame rate follows what's on screen.</p>
+    <div class="perf">
+      <div><b>2 fps</b><span>clear sky</span></div>
+      <div><b>24 fps</b><span>only while it rains or snows</span></div>
+      <div><b>0 fps</b><span>under a maximized or fullscreen window</span></div>
+      <div><b>No</b><span>browser engine, ever</span></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>btogsOS Live Wallpaper Engine · GPL-3.0</div>
+    <div>Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0) · <a href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine">Source on GitHub</a></div>
+  </div>
+</footer>
+
+<script>
+// live clock, like the wallpaper's lock-screen face
+(function () {
+  var t = document.getElementById("time"), d = document.getElementById("date");
+  function tick() {
+    var n = new Date(), h = n.getHours() % 12 || 12, m = ("0" + n.getMinutes()).slice(-2);
+    t.textContent = h + ":" + m;
+    d.textContent = n.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  }
+  tick(); setInterval(tick, 1000);
+})();
+
+// install tabs
+document.querySelectorAll(".tabs button").forEach(function (b) {
+  b.addEventListener("click", function () {
+    document.querySelectorAll(".tabs button").forEach(function (x) { x.classList.toggle("on", x === b); });
+    document.querySelectorAll(".tab").forEach(function (x) { x.classList.toggle("on", x.id === "tab-" + b.dataset.tab); });
+  });
+});
+
+// the Fluid wallpaper (btogsOS colors), running in the page with WebGL
+(function () {
+  var c = document.getElementById("fluid");
+  var gl = c.getContext("webgl", { antialias: false, alpha: false });
+  if (!gl) { c.style.background = "linear-gradient(130deg,#081230,#0a5c78 45%,#ff8028)"; return; }
+  var vs = "attribute vec2 p; varying vec2 uv; void main(){ uv = p*0.5+0.5; gl_Position = vec4(p,0.,1.); }";
+  var fs = [
+    "precision mediump float; varying vec2 uv; uniform float time; uniform float aspect; uniform vec2 res;",
+    "float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }",
+    "float vnoise2(vec2 x){ vec2 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);",
+    "  return mix(mix(hash12(i),hash12(i+vec2(1,0)),f.x), mix(hash12(i+vec2(0,1)),hash12(i+vec2(1,1)),f.x), f.y); }",
+    "vec3 hex(float r,float g,float b){ return pow(vec3(r,g,b)/255., vec3(2.2)); }",
+    "vec3 col(float i){ if(i<.5) return hex(8.,18.,44.); if(i<1.5) return hex(0.,196.,222.); if(i<2.5) return hex(255.,128.,40.);",
+    "  if(i<3.5) return hex(10.,92.,120.); return hex(255.,190.,150.); }",
+    "void main(){ vec2 p = vec2(uv.x*aspect, uv.y); float t = time*0.09;",
+    "  p += 0.10*vec2(sin(p.y*2.3+t*1.3), cos(p.x*1.9-t*1.1)); p += 0.05*vec2(sin(p.y*5.1-t*0.7), cos(p.x*4.3+t*0.9));",
+    "  vec3 acc = vec3(0.); float ws = 0.;",
+    "  for(int i=0;i<5;i++){ float fi=float(i); vec2 c = vec2(aspect*(0.5+0.45*sin(t*(0.55+0.13*fi)+fi*1.7)), 0.5+0.45*cos(t*(0.47+0.11*fi)+fi*2.3));",
+    "    float d = length(p-c); float w = 1./pow(d*d*3.5+0.015,1.7); acc += col(fi)*w; ws += w; }",
+    "  vec3 c = pow(acc/ws, vec3(1./2.2)); c += 0.04*vnoise2(p*1.5+t);",
+    "  c *= 0.86; c += (hash12(uv*res+fract(time*0.37)*71.)-0.5)*0.035;",
+    "  gl_FragColor = vec4(c,1.); }"
+  ].join("\n");
+  function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+  var pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
+  var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  var loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  var uT = gl.getUniformLocation(pr, "time"), uA = gl.getUniformLocation(pr, "aspect"), uR = gl.getUniformLocation(pr, "res");
+  var scale = 0.5;   // like the wallpaper: render small, it's soft anyway
+  function size() { c.width = Math.max(1, c.clientWidth * scale); c.height = Math.max(1, c.clientHeight * scale); gl.viewport(0, 0, c.width, c.height); }
+  window.addEventListener("resize", size); size();
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var start = performance.now(), last = 0;
+  function frame(now) {
+    if (now - last > 1000 / 30) {   // 30 fps is plenty for slow color flow
+      last = now;
+      gl.uniform1f(uT, 37 + (now - start) / 1000); gl.uniform1f(uA, c.width / c.height); gl.uniform2f(uR, c.width, c.height);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

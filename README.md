@@ -3,6 +3,8 @@
 A Lively-style live wallpaper app for **btogsOS** (KDE Plasma and Budgie editions) and **Ubuntu** (GNOME),
 built to barely touch performance on a 4 GB, 1.1 GHz Chromebook.
 
+**Website:** https://btogs100.github.io/btogsOS-Live-wallpaper-Engine/
+
 ![Gallery](docs/screenshots/gallery.png)
 
 ## Wallpapers
