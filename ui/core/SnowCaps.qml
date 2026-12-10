@@ -39,6 +39,16 @@ Item {
         var ch = item.children;
         for (var i = 0; i < ch.length; i++) findGrids(ch[i], out, lvl + 1);
     }
+    function isRealIcon(ic) {
+        if (!ic.visible || ic.opacity < 0.1) return false;
+        // Kirigami.Icon: an empty source (or one that failed to load) means a blank cell
+        if (ic.source !== undefined && (ic.source === null || String(ic.source) === "")) return false;
+        if (ic.valid !== undefined && ic.valid === false) return false;
+        // the icon must sit inside a visible, opaque chain up to the grid
+        for (var p = ic.parent, n = 0; p && n < 6; p = p.parent, n++)
+            if (!p.visible || p.opacity < 0.1) return false;
+        return true;
+    }
     function findIcon(item, lvl, best) {
         if (!item || lvl > 8) return best;
         var ch = item.children;
@@ -69,9 +79,10 @@ Item {
             for (var i = 0; i < kids.length; i++) {
                 var d = kids[i];
                 if (!d.visible || d.width < 16 || d.height < 16 || d.opacity < 0.5) continue;
+                // Plasma fills free grid spots with empty placeholder cells: only real icons count
                 var ic = findIcon(d, 0, null);
-                var r = ic ? ic.mapToItem(caps, 0, 0, ic.width, ic.height)
-                           : d.mapToItem(caps, d.width * 0.2, d.height * 0.08, d.width * 0.6, d.width * 0.6);
+                if (!ic || !isRealIcon(ic)) continue;
+                var r = ic.mapToItem(caps, 0, 0, ic.width, ic.height);
                 if (r.x + r.width < 0 || r.y + r.height < 0 || r.x > width || r.y > height) continue;
                 list.push({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) });
             }
