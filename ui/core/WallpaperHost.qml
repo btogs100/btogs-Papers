@@ -19,6 +19,19 @@ Item {
     readonly property bool paused: (cfg.perf.pauseCovered && covered) || (onBattery && cfg.perf.battery === 2)
     readonly property int maxFps: (onBattery && cfg.perf.battery === 1) ? Math.min(12, cfg.perf.maxFps) : cfg.perf.maxFps
     readonly property var scene: sceneLoader.item
+    readonly property var weatherSettings: Catalog.settingsFor(cfg, Catalog.entry(cfg, "weather"))
+    readonly property bool fxOn: cfg.fx.enabled && entry.id !== "weather"
+    readonly property bool fxSync: fxOn && cfg.fx.mode === 0
+
+    // one weather lookup shared by Live Weather and the weather effects
+    WeatherService {
+        id: weatherService
+        objectName: "weatherService"
+        online: host.online
+        active: host.online && (host.entry.id === "weather" || host.fxSync)
+        city: host.weatherSettings.city
+        fahrenheit: host.weatherSettings.fahrenheit
+    }
 
     Rectangle { anchors.fill: parent; color: "#05070c" }
 
@@ -26,6 +39,8 @@ Item {
         id: sceneLoader
         anchors.fill: parent
         active: !host.hold
+        // wallpapers that use the weather (Live Weather) get the shared weather service
+        onLoaded: if (item && item.hasOwnProperty("service")) item.service = weatherService
         source: host.entry ? Qt.resolvedUrl(host.entry.qml) : ""
         asynchronous: false
     }
@@ -35,6 +50,15 @@ Item {
     Binding { target: sceneLoader.item; property: "maxFps"; value: host.maxFps; when: sceneLoader.item !== null }
     Binding { target: sceneLoader.item; property: "quality"; value: host.cfg.perf.quality; when: sceneLoader.item !== null }
     Binding { target: sceneLoader.item; property: "online"; value: host.online; when: sceneLoader.item !== null }
+
+    WeatherFX {
+        anchors.fill: parent
+        visible: host.fxOn
+        service: weatherService
+        settings: host.cfg.fx
+        paused: host.paused
+        maxFps: host.maxFps
+    }
     Binding {
         target: sceneLoader.item; property: "scrim"; value: host.cfg.clock.show ? 1.0 : 0.0
         when: sceneLoader.item !== null && sceneLoader.item.scrim !== undefined
@@ -84,7 +108,8 @@ Item {
         color: host.cfg.clock.color
         textOpacity: host.cfg.clock.opacity
         offsetY: host.cfg.clock.offsetY
-        weatherLine: host.scene && host.scene.weatherLine !== undefined ? host.scene.weatherLine : ""
+        weatherLine: host.scene && host.scene.weatherLine !== undefined ? host.scene.weatherLine
+                     : host.fxSync ? weatherService.weatherLine : ""
         running: !host.paused
     }
 }

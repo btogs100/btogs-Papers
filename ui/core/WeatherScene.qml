@@ -15,21 +15,23 @@ Item {
     property bool online: true
 
     function opt(k, d) { return settings && settings[k] !== undefined ? settings[k] : d; }
-    readonly property string city: opt("city", "")
     readonly property bool fahrenheit: opt("fahrenheit", true)
-    readonly property int weatherOverride: opt("weatherOverride", 0)
+    // "Sync to the real weather in my area" (default), or a fixed weather of your choice
+    readonly property bool sync: opt("sync", true)
+    readonly property int weatherOverride: sync ? 0 : Math.max(1, opt("weatherOverride", 2))
     readonly property int hourOverride: opt("hourOverride", -1)
     readonly property bool glassDrops: opt("glassDrops", true)
-    property int updateMinutes: 15
     readonly property alias snowCaps: caps
 
-    // ---------------- location + weather state ----------------
-    property real lat: NaN
-    property real lon: NaN
-    property string place: ""
-    property var wx: null               // {code, cloud, tempC, hiC, loC, windKmh}
+    // ---------------- location + weather (from the shared WeatherService) ----------------
+    property var service: null
+    readonly property real lat: service ? service.lat : NaN
+    readonly property real lon: service ? service.lon : NaN
+    readonly property var wx: service ? service.wx : null
+    readonly property string status: service ? service.status : "Locating…"
     property var look: Astro.look(0, 5, 8, 15)
-    property string status: "Locating…"
+    onWxChanged: if (ready) applyWeather()
+    onLatChanged: if (ready) bake(false)
 
     property real rainAmt: 0
     property real snowAmt: 0
@@ -130,68 +132,6 @@ Item {
     }
     Timer { id: startFade; interval: 120; onTriggered: scene.mixTarget = scene.front }
 
-    // ---------------- network ----------------
-    function getJson(url, ok, fail) {
-        var x = new XMLHttpRequest();
-        x.onreadystatechange = function () {
-            if (x.readyState !== XMLHttpRequest.DONE) return;
-            if (x.status === 200) {
-                try { ok(JSON.parse(x.responseText)); return; } catch (e) {}
-            }
-            if (fail) fail();
-        };
-        x.open("GET", url);
-        x.send();
-    }
-
-    function locate() {
-        if (!online) { refreshAstro(); return; }
-        var c = city.trim();
-        if (c.length > 0) {
-            getJson("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=" + encodeURIComponent(c),
-                function (j) {
-                    if (j.results && j.results.length) {
-                        var r = j.results[0];
-                        scene.lat = r.latitude; scene.lon = r.longitude; scene.place = r.name;
-                        scene.fetchWeather();
-                    } else { scene.status = "City not found"; scene.ipLocate(); }
-                }, function () { scene.status = "Offline"; scene.retryLater(); });
-        } else scene.ipLocate();
-    }
-    function ipLocate() {
-        getJson("https://ipapi.co/json/", function (j) {
-            if (j.latitude !== undefined) { scene.lat = j.latitude; scene.lon = j.longitude; scene.place = j.city || ""; scene.fetchWeather(); }
-            else scene.ipLocate2();
-        }, function () { scene.ipLocate2(); });
-    }
-    function ipLocate2() {
-        getJson("https://get.geojs.io/v1/ip/geo.json", function (j) {
-            scene.lat = parseFloat(j.latitude); scene.lon = parseFloat(j.longitude); scene.place = j.city || "";
-            scene.fetchWeather();
-        }, function () { scene.status = "Offline"; scene.retryLater(); });
-    }
-    function fetchWeather() {
-        if (isNaN(lat)) { locate(); return; }
-        getJson("https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(3) + "&longitude=" + lon.toFixed(3)
-                + "&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m"
-                + "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",
-            function (j) {
-                var c = j.current;
-                scene.wx = { code: c.weather_code, cloud: c.cloud_cover, tempC: c.temperature_2m,
-                       windKmh: c.wind_speed_10m,
-                       hiC: j.daily ? j.daily.temperature_2m_max[0] : NaN,
-                       loC: j.daily ? j.daily.temperature_2m_min[0] : NaN };
-                scene.status = "";
-                scene.applyWeather();
-            }, function () { scene.status = "Offline"; scene.retryLater(); });
-    }
-    function retryLater() { retry.restart(); }
-    Timer { id: retry; interval: 120000; onTriggered: scene.locate() }
-    Timer {
-        interval: Math.max(5, scene.updateMinutes) * 60000; repeat: true; running: scene.online
-        onTriggered: scene.fetchWeather()
-    }
-    onCityChanged: if (ready) { lat = NaN; locate(); }
     onWeatherOverrideChanged: if (ready) { if (weatherOverride === 0) snowDepth = 0; applyWeather(); }
     onHourOverrideChanged: if (ready) bake(false)
     onQualityChanged: if (ready) bake(false)
@@ -201,7 +141,7 @@ Item {
         return Math.round(fahrenheit ? c * 9 / 5 + 32 : c) + "°";
     }
     readonly property string weatherLine: {
-        if (weatherOverride > 0) return look.text + "  ·  preview";
+        if (weatherOverride > 0) return look.text;
         if (!wx) return status;
         var s = fmtTemp(wx.tempC) + "  " + look.text;
         if (!isNaN(wx.hiC)) s += "   H:" + fmtTemp(wx.hiC) + "  L:" + fmtTemp(wx.loC);
@@ -367,6 +307,6 @@ Item {
         refreshAstro();
         applyWeather();
         ready = true;
-        Qt.callLater(function () { scene.bake(true); scene.locate(); });
+        Qt.callLater(function () { scene.bake(true); });
     }
 }

@@ -13,6 +13,10 @@ var HOURS = (function () {
     return o;
 })();
 
+var WEATHERS = [{ label: "Clear", value: 1 }, { label: "Partly cloudy", value: 2 }, { label: "Cloudy", value: 3 },
+                { label: "Drizzle", value: 4 }, { label: "Rain", value: 5 }, { label: "Thunderstorm", value: 6 },
+                { label: "Snow", value: 7 }, { label: "Fog", value: 8 }];
+
 var FIT = [{ label: "Fill (crop)", value: 0 }, { label: "Fit", value: 1 }, { label: "Stretch", value: 2 }];
 
 var BUILTIN = [
@@ -27,8 +31,9 @@ var BUILTIN = [
             { key: "snowOnIcons", label: "Snow piles up on desktop icons", type: "bool", def: true },
             { key: "rainDrips", label: "Water drips off desktop icons", type: "bool", def: true },
             { key: "capOffset", label: "Snow cap height", type: "slider", def: 0.12, from: 0, to: 0.4, step: 0.01 },
-            { key: "weatherOverride", label: "Preview weather", type: "choice", def: 0,
-              options: ["Live weather", "Clear", "Partly cloudy", "Cloudy", "Drizzle", "Rain", "Thunderstorm", "Snow", "Fog"] },
+            { key: "sync", label: "Sync to the real weather in my area", type: "bool", def: true },
+            { key: "weatherOverride", label: "Weather", type: "choice", def: 2, when: { key: "sync", is: [false] },
+              options: WEATHERS },
             { key: "hourOverride", label: "Preview time of day", type: "choice", def: -1, options: HOURS }
         ]
     },
@@ -105,6 +110,18 @@ var CLOCK = [
     { key: "accent", label: "Accent color", type: "color", def: "#00c4de", when: { key: "style", is: ["analog", "stacked", "ring"] } }
 ];
 
+// weather effects layered on top of any other wallpaper
+var FX = [
+    { key: "enabled", label: "Weather effects on top of this wallpaper", type: "bool", def: false },
+    { key: "mode", label: "Weather", type: "choice", def: 0, when: { key: "enabled", is: [true] },
+      options: [{ label: "Real weather (synced)", value: 0 }, { label: "Drizzle", value: 4 },
+                { label: "Rain", value: 5 }, { label: "Thunderstorm", value: 6 }, { label: "Snow", value: 7 },
+                { label: "Fog", value: 8 }] },
+    { key: "intensity", label: "Strength", type: "slider", def: 1.0, from: 0.3, to: 1.5, step: 0.05, percent: true, when: { key: "enabled", is: [true] } },
+    { key: "glass", label: "Raindrops on the glass", type: "bool", def: true, when: { key: "enabled", is: [true] } },
+    { key: "dim", label: "Darken the wallpaper in rain and storms", type: "bool", def: true, when: { key: "enabled", is: [true] } }
+];
+
 var PERF = [
     { key: "quality", label: "Quality", type: "choice", def: 1, options: ["Low (fastest)", "Balanced", "High"] },
     { key: "maxFps", label: "Max frame rate", type: "choice", def: 24,
@@ -126,7 +143,7 @@ function withDefaults(schema, values) {
 }
 
 function defaults() {
-    return { version: 1, active: "weather", scenes: {}, library: [], clock: defaultsOf(CLOCK), perf: defaultsOf(PERF) };
+    return { version: 1, active: "weather", scenes: {}, library: [], clock: defaultsOf(CLOCK), perf: defaultsOf(PERF), fx: defaultsOf(FX) };
 }
 
 function parse(json) {
@@ -140,7 +157,8 @@ function parse(json) {
         scenes: c.scenes || {},
         library: c.library || [],
         clock: withDefaults(CLOCK, c.clock),
-        perf: withDefaults(PERF, c.perf)
+        perf: withDefaults(PERF, c.perf),
+        fx: withDefaults(FX, c.fx)
     };
 }
 

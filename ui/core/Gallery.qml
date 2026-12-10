@@ -215,6 +215,33 @@ ColumnLayout {
                         values: Catalog.settingsFor(gallery.cfg, gallery.current)
                         onChanged: (key, value) => gallery.setScene(gallery.current.id, key, value)
                     }
+                    // weather effects for every wallpaper except Live Weather
+                    Rectangle {
+                        visible: gallery.current.id !== "weather"
+                        Layout.fillWidth: true; Layout.topMargin: 6
+                        height: 1; color: "#26ffffff"
+                    }
+                    Label {
+                        visible: gallery.current.id !== "weather"
+                        text: "Weather effects"
+                        font.pixelSize: 15; font.weight: Font.DemiBold
+                    }
+                    SettingsForm {
+                        visible: gallery.current.id !== "weather"
+                        Layout.fillWidth: true
+                        schema: Catalog.FX
+                        values: gallery.cfg.fx
+                        onChanged: (key, value) => gallery.setSection("fx", key, value)
+                    }
+                    Label {
+                        visible: gallery.current.id !== "weather" && gallery.cfg.fx.enabled && gallery.cfg.fx.mode === 0
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 202
+                        wrapMode: Text.Wrap
+                        opacity: 0.65
+                        text: "Rain, snow, fog and lightning follow the weather outside, updated every 15 minutes. "
+                              + "Your location is found automatically; to set a city, pick Live Weather and type it there."
+                    }
                 }
             }
         }

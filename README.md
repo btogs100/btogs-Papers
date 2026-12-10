@@ -6,16 +6,20 @@ built to barely touch performance on a 4 GB, 1.1 GHz Chromebook.
 ![Gallery](docs/screenshots/gallery.png)
 
 ## Wallpapers
-- **Live Weather**: the real sky outside, following the real sun and moon. Ray-marched clouds,
+- **Live Weather**: the real sky outside (synced to your area's weather, or pick a fixed weather), following the real sun and moon. Ray-marched clouds,
   rain with drops on the glass, snow, fog, thunderstorms, stars. On KDE, snow piles up on your desktop icons.
 - **Aurora**: northern lights over mountains and a still lake
 - **Fluid**: soft flowing gradients (includes btogsOS cyan + orange). The lightest one.
 - **Rainy Window**: city lights through fogged glass with sliding raindrops
 - **Your own**: videos, GIFs, animated WebP, pictures
+- **Weather effects on any wallpaper**: rain, snow, fog and lightning layered over Aurora, Fluid, Rainy Window
+  or your own videos, either **synced to the real weather in your area** or a fixed weather
 - **Clock faces** over any wallpaper: Lock screen, Mond (Rainmeter style), Analog, Stacked, Minimal, Ring,
   each with its own options (font, weight, size, position, color, accent, dial marks, second hand...)
 
 ![Clock faces](docs/screenshots/clocks.png)
+
+![Weather effects](docs/screenshots/weather-effects.png)
 
 ## Install
 Download the package for your system from [Releases](../../releases) (or build it, below), unpack, and run `./install.sh`.
