@@ -1,4 +1,4 @@
-// Settings page = the Live Wallpapers gallery.
+// Settings page = the btogs Papers gallery.
 import QtQuick
 import QtQuick.Layouts
 import "core"

@@ -1,4 +1,4 @@
-// Live Wallpapers engine for btogsOS (Budgie / labwc, Wayland).
+// btogs Papers engine for btogsOS (Budgie / labwc, Wayland).
 // Started by `livewall start`. Watches the config file written by the gallery app.
 import QtQuick
 import QtQuick.Window

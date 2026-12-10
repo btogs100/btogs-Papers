@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tells the Live Wallpapers engine when a maximized or fullscreen window covers
+"""Tells the btogs Papers engine when a maximized or fullscreen window covers
 the desktop, so it can pause. Uses libxfce4windowing (already part of Budgie 10.10).
 Writes "1" or "0" to the file given as the first argument. Exits quietly if the
 libraries aren't available (the wallpaper then simply never pauses)."""

@@ -1,9 +1,9 @@
-# btogsOS Live Wallpapers
+# btogs Papers
 
 A Lively-style live wallpaper app for **btogsOS** (KDE Plasma and Budgie editions) and **Ubuntu** (GNOME),
 built to barely touch performance on a 4 GB, 1.1 GHz Chromebook.
 
-**Website:** https://btogs100.github.io/btogsOS-Live-wallpaper-Engine/
+**Website:** https://btogs100.github.io/btogs-Papers/
 
 ![Gallery](docs/screenshots/gallery.png)
 
@@ -32,9 +32,9 @@ Download the package for your system from [Releases](../../releases) (or build i
 
 | System | Package | Notes |
 |---|---|---|
-| btogsOS KDE (Plasma 6) | `live-wallpapers-kde` | `./install.sh --set` installs and switches to it |
-| btogsOS Arch (Budgie 10.10) | `live-wallpapers-budgie` | adds `qt6-declarative qt6-wayland layer-shell-qt` |
-| Ubuntu 24.04+ (GNOME 46-49) | `live-wallpapers-ubuntu` | log out/in once; optional btogsOS look (`btogs-look apply/revert`) |
+| btogsOS KDE (Plasma 6) | `btogs-papers-kde` | `./install.sh --set` installs and switches to it |
+| btogsOS Arch (Budgie 10.10) | `btogs-papers-budgie` | adds `qt6-declarative qt6-wayland layer-shell-qt` |
+| Ubuntu 24.04+ (GNOME 46-49) | `btogs-papers-ubuntu` | log out/in once; optional btogsOS look (`btogs-look apply/revert`) |
 
 Each package has its own README with details.
 
@@ -64,7 +64,7 @@ build.sh         assembles dist/ packages      build-shaders.sh   recompiles sha
 
 ## Build
 ```sh
-./build.sh                     # -> dist/live-wallpapers-{kde,budgie,ubuntu}/
+./build.sh                     # -> dist/btogs-papers-{kde,budgie,ubuntu}/
 ./build-shaders.sh             # only after editing shader-src/ (pip install pyside6 gives pyside6-qsb)
 ```
 Publishing a GitHub Release (Releases > Draft a new release > tag `v1.0`) builds the packages and attaches them to it.

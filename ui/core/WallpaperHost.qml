@@ -120,7 +120,7 @@ Item {
             text: host.entry && host.entry.video
                   ? (host.platform === "budgie" ? "Video needs: sudo pacman -S qt6-multimedia qt6-multimedia-ffmpeg"
                                                 : "Video needs: sudo apt install qml6-module-qtmultimedia")
-                  : "Open Live Wallpapers and pick another one."
+                  : "Open btogs Papers and pick another one."
         }
     }
 

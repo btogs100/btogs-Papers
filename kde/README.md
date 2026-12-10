@@ -1,4 +1,4 @@
-# Live Wallpapers for btogsOS (KDE Plasma 6)
+# btogs Papers for btogsOS (KDE Plasma 6)
 
 A Lively-style live wallpaper gallery built into Plasma.
 
@@ -11,7 +11,7 @@ Aurora, Fluid, Rainy Window. **Your own:** videos (mp4/webm/mkv/mov), GIFs, anim
     ./install.sh              # install only
     ./install.sh --remove     # uninstall
 
-Open **Live Wallpapers** from the app menu (or right-click the desktop > Desktop and Wallpaper).
+Open **btogs Papers** from the app menu (or right-click the desktop > Desktop and Wallpaper).
 Pick a wallpaper, customize it, press Apply.
 
 Video wallpapers need one extra package: `sudo apt install qml6-module-qtmultimedia`

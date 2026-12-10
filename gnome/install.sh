@@ -1,5 +1,5 @@
 #!/bin/sh
-# Live Wallpapers + btogsOS look for Ubuntu (GNOME 46-49: Ubuntu 24.04 and newer)
+# btogs Papers + btogsOS look for Ubuntu (GNOME 46-49: Ubuntu 24.04 and newer)
 #   ./install.sh           install (asks for your password to add the Qt pieces)
 #   ./install.sh --remove  uninstall and restore your original look
 set -e
@@ -39,6 +39,7 @@ if [ "$1" = "--remove" ]; then
     [ -x "$BIN/btogs-look" ] && "$BIN/btogs-look" revert || true
     rm -rf "$EXTDIR/$UUID" "$EXTDIR/$LOOK" "$APPDIR" "$BIN/livewall" "$BIN/btogs-look" "$APPS/btogs-live-wallpapers.desktop"
     echo "Removed. (Your wallpaper settings in $CFGDIR were kept.)"
+    rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/btogs-papers.svg" "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps/btogs-papers.png"
     exit 0
 fi
 
@@ -48,7 +49,7 @@ if [ -z "$major" ] || [ "$major" -lt 46 ]; then
     exit 1
 fi
 
-echo "== Installing the Qt pieces Live Wallpapers needs (about 20 MB download) =="
+echo "== Installing the Qt pieces btogs Papers needs (about 20 MB download) =="
 sudo apt install -y --no-install-recommends qml-qt6 qml6-module-qtquick qml6-module-qtquick-controls \
     qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-dialogs \
     qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtqml \
@@ -72,14 +73,21 @@ rm -f "$CFGDIR/off"
 cat > "$APPS/btogs-live-wallpapers.desktop" <<DESK
 [Desktop Entry]
 Type=Application
-Name=Live Wallpapers
+Name=btogs Papers
 GenericName=Wallpaper gallery
 Comment=Live weather, aurora, fluid, rainy window, your own videos and GIFs
 Exec=$BIN/livewall app
-Icon=preferences-desktop-wallpaper
+Icon=btogs-papers
 Categories=Settings;DesktopSettings;
 Keywords=wallpaper;live;lively;animated;weather;video;gif;btogs;
 DESK
+ICONDIR="$DIR/ui/icons"
+# app icon (used by the menu entry and the wallpaper chooser)
+ICONS="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor"
+mkdir -p "$ICONS/scalable/apps" "$ICONS/256x256/apps"
+cp "$ICONDIR/btogs-papers.svg" "$ICONS/scalable/apps/btogs-papers.svg"
+cp "$ICONDIR/btogs-papers.png" "$ICONS/256x256/apps/btogs-papers.png"
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t "$ICONS" 2>/dev/null || true
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" >/dev/null 2>&1 || true
 
 gsettings set org.gnome.shell disable-user-extensions false
@@ -91,5 +99,5 @@ case "$ans" in n|N|no) ;; *) "$BIN/btogs-look" apply ;; esac
 
 echo
 echo "Done! Log out and back in once (GNOME only loads new extensions at login)."
-echo "Then open 'Live Wallpapers' from your apps to pick a wallpaper."
+echo "Then open 'btogs Papers' from your apps to pick a wallpaper."
 echo "Turn it off: livewall stop    Undo the look: btogs-look revert    Uninstall: ./install.sh --remove"

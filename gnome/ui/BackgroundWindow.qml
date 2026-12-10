@@ -1,4 +1,4 @@
-// GNOME: an ordinary window per screen. The Live Wallpapers GNOME Shell extension
+// GNOME: an ordinary window per screen. The btogs Papers GNOME Shell extension
 // keeps it minimized and shows a live copy of it as the desktop background.
 // The title tag is how the extension recognizes it: don't change it.
 import QtQuick

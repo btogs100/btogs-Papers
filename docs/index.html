@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>btogsOS Live Wallpaper Engine</title>
-<meta name="description" content="Live wallpapers for btogsOS (KDE and Budgie) and Ubuntu: real weather sky, aurora, fluid gradients, rainy window, your own videos, clock faces, and snow that piles up on your icons.">
+<title>btogs Papers</title>
+<meta name="description" content="btogs Papers: live wallpapers for btogsOS (KDE and Budgie) and Ubuntu: real weather sky, aurora, fluid gradients, rainy window, your own videos, clock faces, and snow that piles up on your icons.">
 <meta name="theme-color" content="#0b111c">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   :root {
     --bg: #070a12; --panel: #0e1420; --line: rgba(255,255,255,0.08);
@@ -28,7 +31,7 @@
         background: rgba(7,10,18,0.55); border-bottom: 1px solid var(--line); }
   nav .wrap { display: flex; align-items: center; gap: 22px; height: 60px; }
   .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text); letter-spacing: 0.2px; }
-  .logo i { width: 24px; height: 24px; border-radius: 7px; background: linear-gradient(120deg, var(--cyan), var(--orange)); display: inline-block; }
+  .logo img { width: 26px; height: 26px; display: block; }
   nav .links { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
   nav .links a { color: var(--muted); }
   nav .links a:hover { color: var(--text); text-decoration: none; }
@@ -98,13 +101,13 @@
 
 <nav>
   <div class="wrap">
-    <a class="logo" href="#"><i></i> btogsOS Live Wallpapers</a>
+    <a class="logo" href="#"><img src="favicon.svg" alt=""> btogs Papers</a>
     <div class="links">
       <a href="#features">Features</a>
       <a href="#clocks">Clocks</a>
       <a href="#weather">Weather</a>
       <a href="#download">Download</a>
-      <a class="gh" href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine">GitHub</a>
+      <a class="gh" href="https://github.com/btogs100/btogs-Papers">GitHub</a>
     </div>
   </div>
 </nav>
@@ -114,11 +117,11 @@
   <div class="hero-inner">
     <div class="date" id="date">&nbsp;</div>
     <div class="time" id="time">&nbsp;</div>
-    <h1>Live wallpapers for btogsOS</h1>
+    <h1>btogs Papers: live wallpapers for btogsOS</h1>
     <p>The real sky outside, northern lights, rain on a window, your own videos, with a clock you can make your own. Built to barely touch a 4&nbsp;GB Chromebook.</p>
     <div class="cta">
       <a class="btn primary" href="#download">Download</a>
-      <a class="btn ghost" href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine">View on GitHub</a>
+      <a class="btn ghost" href="https://github.com/btogs100/btogs-Papers">View on GitHub</a>
     </div>
   </div>
 </header>
@@ -128,7 +131,7 @@
     <div class="kicker">The gallery</div>
     <h2>Pick a wallpaper. Make it yours.</h2>
     <p class="lead">A Lively-style app for Linux. Browse the library, click to apply, and tune every wallpaper. Add your own videos, GIFs and pictures too.</p>
-    <div class="wallpapers"><img class="shot" src="screenshots/gallery.png" alt="The Live Wallpapers gallery app with Aurora, Rainy Window and Fluid wallpapers" loading="lazy"></div>
+    <div class="wallpapers"><img class="shot" src="screenshots/gallery.png" alt="The btogs Papers gallery app with Aurora, Rainy Window and Fluid wallpapers" loading="lazy"></div>
     <div class="grid g3" style="margin-top:34px">
       <div class="card"><div class="dot">☁️</div><h3>Live Weather</h3><p>A physically based sky that follows the real sun and moon, with ray-marched clouds, rain, snow, fog, storms and stars.</p></div>
       <div class="card"><div class="dot">🌌</div><h3>Aurora, Fluid, Rainy Window</h3><p>Northern lights over a still lake, soft flowing gradients in btogsOS cyan and orange, and city lights through rain-covered glass.</p></div>
@@ -187,22 +190,22 @@
         <div class="tag">btogsOS · Debian</div>
         <h3>KDE Plasma 6</h3>
         <p>Built into Plasma. The gallery is the wallpaper settings page.</p>
-        <a class="btn primary" href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine/releases/latest/download/live-wallpapers-kde.tar.gz">Download for KDE</a>
+        <a class="btn primary" href="https://github.com/btogs100/btogs-Papers/releases/latest/download/btogs-papers-kde.tar.gz">Download for KDE</a>
       </div>
       <div class="card">
         <div class="tag">btogsOS · Arch</div>
         <h3>Budgie 10.10</h3>
         <p>A small engine on the Wayland background layer, plus the gallery app.</p>
-        <a class="btn primary" href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine/releases/latest/download/live-wallpapers-budgie.tar.gz">Download for Budgie</a>
+        <a class="btn primary" href="https://github.com/btogs100/btogs-Papers/releases/latest/download/btogs-papers-budgie.tar.gz">Download for Budgie</a>
       </div>
       <div class="card">
         <div class="tag">Ubuntu 24.04+</div>
         <h3>GNOME 46–49</h3>
         <p>A GNOME Shell extension, plus an optional btogsOS look for Ubuntu.</p>
-        <a class="btn primary" href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine/releases/latest/download/live-wallpapers-ubuntu.tar.gz">Download for Ubuntu</a>
+        <a class="btn primary" href="https://github.com/btogs100/btogs-Papers/releases/latest/download/btogs-papers-ubuntu.tar.gz">Download for Ubuntu</a>
       </div>
     </div>
-    <p class="note" style="margin-top:14px">Links not working yet? Grab the files from the <a href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine/releases">Releases page</a>.</p>
+    <p class="note" style="margin-top:14px">Links not working yet? Grab the files from the <a href="https://github.com/btogs100/btogs-Papers/releases">Releases page</a>.</p>
 
     <div class="tabs" role="tablist">
       <button class="on" data-tab="kde">KDE</button>
@@ -213,30 +216,30 @@
       <div class="tab on" id="tab-kde">
         <ol class="steps">
           <li>Unpack and install, which also switches your wallpaper:
-            <pre>tar xf live-wallpapers-kde.tar.gz
-cd live-wallpapers-kde
+            <pre>tar xf btogs-papers-kde.tar.gz
+cd btogs-papers-kde
 ./install.sh --set</pre></li>
-          <li>Open <b>Live Wallpapers</b> from the app menu to pick and customize.</li>
+          <li>Open <b>btogs Papers</b> from the app menu to pick and customize.</li>
           <li>Optional, for your own videos: <code>sudo apt install qml6-module-qtmultimedia</code></li>
         </ol>
       </div>
       <div class="tab" id="tab-budgie">
         <ol class="steps">
           <li>Unpack and install (it adds a few Qt packages with pacman):
-            <pre>tar xf live-wallpapers-budgie.tar.gz
-cd live-wallpapers-budgie
+            <pre>tar xf btogs-papers-budgie.tar.gz
+cd btogs-papers-budgie
 ./install.sh</pre></li>
-          <li>Open <b>Live Wallpapers</b> from the Budgie menu. Changes apply instantly, and it starts at login.</li>
+          <li>Open <b>btogs Papers</b> from the Budgie menu. Changes apply instantly, and it starts at login.</li>
           <li>Turn it off any time with <code>livewall stop</code>.</li>
         </ol>
       </div>
       <div class="tab" id="tab-ubuntu">
         <ol class="steps">
           <li>Unpack and install (it adds a few Qt packages with apt, and offers the btogsOS look):
-            <pre>tar xf live-wallpapers-ubuntu.tar.gz
-cd live-wallpapers-ubuntu
+            <pre>tar xf btogs-papers-ubuntu.tar.gz
+cd btogs-papers-ubuntu
 ./install.sh</pre></li>
-          <li>Log out and back in once, then open <b>Live Wallpapers</b>.</li>
+          <li>Log out and back in once, then open <b>btogs Papers</b>.</li>
           <li>Undo the look with <code>btogs-look revert</code>, and turn off the wallpaper with <code>livewall stop</code>.</li>
         </ol>
       </div>
@@ -260,8 +263,8 @@ cd live-wallpapers-ubuntu
 
 <footer>
   <div class="wrap">
-    <div>btogsOS Live Wallpaper Engine · GPL-3.0</div>
-    <div>Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0) · <a href="https://github.com/btogs100/btogsOS-Live-wallpaper-Engine">Source on GitHub</a></div>
+    <div>btogs Papers · GPL-3.0</div>
+    <div>Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0) · <a href="https://github.com/btogs100/btogs-Papers">Source on GitHub</a></div>
   </div>
 </footer>
 

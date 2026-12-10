@@ -1,4 +1,4 @@
-// "Live Wallpapers" app window for btogsOS (Budgie). Changes apply instantly:
+// "btogs Papers" app window for btogsOS (Budgie). Changes apply instantly:
 // they are written to the config file, and the running wallpaper picks them up.
 import QtQuick
 import QtQuick.Controls
@@ -11,7 +11,7 @@ ApplicationWindow {
     width: 1000; height: 760
     minimumWidth: 720; minimumHeight: 520
     visible: true
-    title: "Live Wallpapers"
+    title: "btogs Papers"
 
     readonly property string configPath: {
         var a = Qt.application.arguments;
@@ -40,15 +40,13 @@ ApplicationWindow {
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 18; anchors.rightMargin: 18
-            Rectangle {
-                width: 26; height: 26; radius: 7
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "#00c4de" }
-                    GradientStop { position: 1; color: "#ff8a2b" }
-                }
+            Image {
+                source: "icons/btogs-papers.png"
+                sourceSize: Qt.size(56, 56)
+                Layout.preferredWidth: 28; Layout.preferredHeight: 28
+                smooth: true
             }
-            Label { text: "Live Wallpapers"; font.pixelSize: 19; font.weight: Font.DemiBold; Layout.leftMargin: 6 }
+            Label { text: "btogs Papers"; font.pixelSize: 19; font.weight: Font.DemiBold; Layout.leftMargin: 6 }
             Item { Layout.fillWidth: true }
             Label { text: "Changes apply instantly"; opacity: 0.6 }
         }

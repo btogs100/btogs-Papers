@@ -1,9 +1,9 @@
-# Live Wallpapers + btogsOS look for Ubuntu (GNOME 46-49 / Ubuntu 24.04 and newer)
+# btogs Papers + btogsOS look for Ubuntu (GNOME 46-49 / Ubuntu 24.04 and newer)
 
 ## Install
     ./install.sh              # asks for your password to add ~20 MB of Qt pieces
 Then **log out and back in once** (GNOME only loads new extensions at login).
-Open **Live Wallpapers** from your apps to pick and customize a wallpaper.
+Open **btogs Papers** from your apps to pick and customize a wallpaper.
 
 The installer offers the **btogsOS look**: dark mode, cyan accents (Yaru prussian-green on 24.04,
 teal accent on newer GNOME), floating bottom dock that hides when a window needs the space,

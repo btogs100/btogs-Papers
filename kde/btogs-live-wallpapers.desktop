@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Live Wallpapers
+Name=btogs Papers
 GenericName=Wallpaper gallery
 Comment=Live weather, aurora, fluid, rainy window, your own videos and GIFs
 Exec=sh -c "systemsettings kcm_wallpaper || kcmshell6 kcm_wallpaper"
-Icon=preferences-desktop-wallpaper
+Icon=btogs-papers
 Categories=Settings;DesktopSettings;Qt;KDE;
 Keywords=wallpaper;live;lively;animated;weather;video;gif;

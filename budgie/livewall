@@ -1,9 +1,9 @@
 #!/bin/sh
-# Live Wallpapers for btogsOS (Budgie / labwc)
+# btogs Papers for btogsOS (Budgie / labwc)
 #   livewall start     start the wallpaper engine (also run at login)
 #   livewall stop      stop it and bring back the normal Budgie wallpaper
 #   livewall restart
-#   livewall app       open the Live Wallpapers gallery
+#   livewall app       open the btogs Papers gallery
 #   livewall status
 APPDIR="${XDG_DATA_HOME:-$HOME/.local/share}/btogs-livewallpapers"
 CFGDIR="${XDG_CONFIG_HOME:-$HOME/.config}/btogs-livewallpapers"
@@ -59,12 +59,12 @@ start)
         done
     ) >/dev/null 2>&1 &
     echo $! > "$RUN/watchdog.pid"
-    echo "Live Wallpapers started."
+    echo "btogs Papers started."
     ;;
 stop)
     stop_engine
     restore_swaybg
-    echo "Live Wallpapers stopped."
+    echo "btogs Papers stopped."
     ;;
 restart)
     "$0" stop >/dev/null; "$0" start

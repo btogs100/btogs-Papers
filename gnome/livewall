@@ -1,6 +1,6 @@
 #!/bin/sh
-# Live Wallpapers for btogsOS look on Ubuntu (GNOME)
-#   livewall app      open the Live Wallpapers gallery
+# btogs Papers for btogsOS look on Ubuntu (GNOME)
+#   livewall app      open the btogs Papers gallery
 #   livewall start    turn the live wallpaper on
 #   livewall stop     turn it off (your normal wallpaper comes back; stays off after login)
 #   livewall status
@@ -29,8 +29,8 @@ app)
     export QT_QUICK_CONTROLS_MATERIAL_ACCENT="#00c4de" QT_QUICK_CONTROLS_MATERIAL_PRIMARY="#141922"
     exec "$QML" "$APPDIR/ui/GalleryApp.qml" -- --config="$CFG"
     ;;
-start)  rm -f "$(dirname "$CFG")/off"; shell_ext Enable "$UUID" >/dev/null 2>&1; echo "Live wallpaper on." ;;
-stop)   mkdir -p "$(dirname "$CFG")"; touch "$(dirname "$CFG")/off"; echo "Live wallpaper off (your normal wallpaper is back). Turn on again: livewall start" ;;
+start)  rm -f "$(dirname "$CFG")/off"; shell_ext Enable "$UUID" >/dev/null 2>&1; echo "btogs Papers on." ;;
+stop)   mkdir -p "$(dirname "$CFG")"; touch "$(dirname "$CFG")/off"; echo "btogs Papers off (your normal wallpaper is back). Turn on again: livewall start" ;;
 status) if [ -f "$(dirname "$CFG")/off" ]; then echo off; else echo on; fi ;;
 *)      echo "usage: livewall app|start|stop|status" ;;
 esac

@@ -1,4 +1,4 @@
-// Live Wallpapers for btogsOS: GNOME Shell 46-49.
+// btogs Papers for btogsOS: GNOME Shell 46-49.
 //
 // How it works: the wallpaper engine (a small Qt program) runs as a normal Wayland
 // window that this extension launches and keeps minimized. A live copy
