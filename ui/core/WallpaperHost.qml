@@ -52,6 +52,7 @@ Item {
     Binding { target: sceneLoader.item; property: "online"; value: host.online; when: sceneLoader.item !== null }
 
     WeatherFX {
+        id: fxLayer
         anchors.fill: parent
         visible: host.fxOn
         service: weatherService
@@ -66,6 +67,40 @@ Item {
     Binding {
         target: sceneLoader.item; property: "clockOffsetY"; value: host.cfg.clock.offsetY
         when: sceneLoader.item !== null && sceneLoader.item.clockOffsetY !== undefined
+    }
+
+    // ---------------- snow & rain physics (clock letters and desktop icons) ----------------
+    readonly property bool weatherActive: entry.id === "weather"
+    readonly property real snowNow: weatherActive ? (scene && scene.snowAmt !== undefined ? scene.snowAmt : 0)
+                                                  : (fxOn ? fxLayer.snowAmt : 0)
+    readonly property real rainNow: weatherActive ? (scene && scene.rainAmt !== undefined ? scene.rainAmt : 0)
+                                                  : (fxOn ? fxLayer.rainAmt : 0)
+    readonly property bool fixedWeather: weatherActive ? (scene && scene.weatherOverride > 0) : (fxOn && cfg.fx.mode > 0)
+    readonly property bool cold: fixedWeather || !weatherService.wx || weatherService.wx.tempC <= 1.5
+    readonly property real fxTime: weatherActive ? (scene && scene.time !== undefined ? scene.time : 0) : fxLayer.time
+    property real snowDepth: 0
+    Timer {
+        // snow builds up while it snows (fast in fixed/preview weather) and melts otherwise
+        interval: 5000; repeat: true; running: !host.paused
+        onTriggered: {
+            var snowing = host.snowNow > 0.05;
+            var rate = host.fixedWeather ? 1 / 60 : 1 / 1200;
+            if (snowing && host.cold) host.snowDepth = Math.min(1, host.snowDepth + 5 * rate * (0.4 + host.snowNow));
+            else host.snowDepth = Math.max(0, host.snowDepth - (host.cold && !host.fixedWeather ? 5 / 3600 : 5 / 600));
+        }
+    }
+
+    SnowCaps {
+        anchors.fill: parent
+        sceneRoot: host
+        depth: host.snowDepth
+        raining: host.rainNow > 0.1
+        time: host.fxTime
+        paused: host.paused
+        snowEnabled: host.cfg.physics.snowIcons
+        dripsEnabled: host.cfg.physics.rainIcons
+        splashEnabled: host.cfg.physics.rainIcons
+        capOffset: host.cfg.physics.capOffset
     }
 
     // Shown if a wallpaper can't load (for example video support isn't installed)
@@ -111,5 +146,8 @@ Item {
         weatherLine: host.scene && host.scene.weatherLine !== undefined ? host.scene.weatherLine
                      : host.fxSync ? weatherService.weatherLine : ""
         running: !host.paused
+        snowDepth: host.cfg.physics.snowClock ? host.snowDepth : 0
+        rainAmt: host.cfg.physics.rainClock ? host.rainNow : 0
+        fxTime: host.fxTime
     }
 }

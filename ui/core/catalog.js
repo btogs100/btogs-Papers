@@ -28,9 +28,6 @@ var BUILTIN = [
             { key: "city", label: "City", type: "text", def: "", hint: "Empty = detect automatically" },
             { key: "fahrenheit", label: "Temperature in °F", type: "bool", def: true },
             { key: "glassDrops", label: "Raindrops on the glass", type: "bool", def: true },
-            { key: "snowOnIcons", label: "Snow piles up on desktop icons", type: "bool", def: true },
-            { key: "rainDrips", label: "Water drips off desktop icons", type: "bool", def: true },
-            { key: "capOffset", label: "Snow cap height", type: "slider", def: 0.12, from: 0, to: 0.4, step: 0.01 },
             { key: "sync", label: "Sync to the real weather in my area", type: "bool", def: true },
             { key: "weatherOverride", label: "Weather", type: "choice", def: 2, when: { key: "sync", is: [false] },
               options: WEATHERS },
@@ -122,6 +119,15 @@ var FX = [
     { key: "dim", label: "Darken the wallpaper in rain and storms", type: "bool", def: true, when: { key: "enabled", is: [true] } }
 ];
 
+// snow and rain interacting with the clock and desktop icons (any wallpaper with weather)
+var PHYSICS = [
+    { key: "snowClock", label: "Snow piles up on the clock", type: "bool", def: true },
+    { key: "rainClock", label: "Rain splashes off the clock", type: "bool", def: true },
+    { key: "snowIcons", label: "Snow piles up on desktop icons", type: "bool", def: true },
+    { key: "rainIcons", label: "Rain bounces and drips off desktop icons", type: "bool", def: true },
+    { key: "capOffset", label: "Snow height on icons", type: "slider", def: 0.12, from: 0, to: 0.4, step: 0.01 }
+];
+
 var PERF = [
     { key: "quality", label: "Quality", type: "choice", def: 1, options: ["Low (fastest)", "Balanced", "High"] },
     { key: "maxFps", label: "Max frame rate", type: "choice", def: 24,
@@ -143,7 +149,7 @@ function withDefaults(schema, values) {
 }
 
 function defaults() {
-    return { version: 1, active: "weather", scenes: {}, library: [], clock: defaultsOf(CLOCK), perf: defaultsOf(PERF), fx: defaultsOf(FX) };
+    return { version: 1, active: "weather", scenes: {}, library: [], clock: defaultsOf(CLOCK), perf: defaultsOf(PERF), fx: defaultsOf(FX), physics: defaultsOf(PHYSICS) };
 }
 
 function parse(json) {
@@ -158,7 +164,8 @@ function parse(json) {
         library: c.library || [],
         clock: withDefaults(CLOCK, c.clock),
         perf: withDefaults(PERF, c.perf),
-        fx: withDefaults(FX, c.fx)
+        fx: withDefaults(FX, c.fx),
+        physics: withDefaults(PHYSICS, c.physics)
     };
 }
 

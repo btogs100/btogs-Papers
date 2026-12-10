@@ -29,6 +29,10 @@ Item {
     property bool analogFace: true
     property string weatherLine: ""
     property bool running: true
+    // weather physics on the letters (set by the host)
+    property real snowDepth: 0
+    property real rainAmt: 0
+    property real fxTime: 0
 
     property var nowDate: new Date()
     readonly property var weights: [Font.Thin, Font.Light, Font.Normal, Font.Medium, Font.DemiBold, Font.Bold]
@@ -58,14 +62,14 @@ Item {
     Loader {
         id: shadowLoader
         active: clock.shadow
-        anchors.fill: face
+        anchors.fill: faceLoader
         source: "ClockShadow.qml"
-        onLoaded: item.source = face
+        onLoaded: item.source = faceLoader
         z: 0
     }
 
     Loader {
-        id: face
+        id: faceLoader
         z: 1
         anchors.centerIn: parent
         anchors.verticalCenterOffset: clock.offsetY * clock.height
@@ -76,6 +80,19 @@ Item {
                        : clock.style === "minimal" ? minimal
                        : clock.style === "ring" ? ring
                        : lock
+    }
+
+    ClockSurface {
+        z: 2
+        face: faceLoader.item ? faceLoader : null
+        anchors.fill: faceLoader
+        anchors.margins: -pad
+        pad: Math.max(20, clock.timeSize * 0.25)
+        maxSnow: Math.max(6, clock.timeSize * 0.09)
+        depth: clock.snowDepth
+        rain: clock.rainAmt
+        time: clock.fxTime
+        opacity: clock.textOpacity
     }
 
     // ---------------- lock screen ----------------

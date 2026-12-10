@@ -21,7 +21,6 @@ Item {
     readonly property int weatherOverride: sync ? 0 : Math.max(1, opt("weatherOverride", 2))
     readonly property int hourOverride: opt("hourOverride", -1)
     readonly property bool glassDrops: opt("glassDrops", true)
-    readonly property alias snowCaps: caps
 
     // ---------------- location + weather (from the shared WeatherService) ----------------
     property var service: null
@@ -177,18 +176,6 @@ Item {
     Timer { interval: 360000; repeat: true; running: scene.ready && !scene.paused; onTriggered: scene.bake(false) }
     onPausedChanged: if (!paused && ready) bake(false)
 
-    // snow accumulation on icons
-    Timer {
-        interval: 5000; repeat: true; running: scene.ready && !scene.paused
-        onTriggered: {
-            var snowing = scene.snowAmt > 0.05;
-            var cold = scene.weatherOverride > 0 || !scene.wx || scene.wx.tempC <= 1.5;
-            var rate = scene.weatherOverride > 0 ? 1 / 60 : 1 / 1200;
-            if (snowing && cold) scene.snowDepth = Math.min(1, scene.snowDepth + 5 * rate * (0.4 + scene.snowAmt));
-            else if (!cold || (!snowing && scene.weatherOverride > 0)) scene.snowDepth = Math.max(0, scene.snowDepth - 5 / 900);
-        }
-    }
-
     // lightning
     Timer {
         id: bolt
@@ -289,18 +276,6 @@ Item {
         fragmentShader: Qt.resolvedUrl("../../shaders/composite.frag.qsb")
     }
 
-    SnowCaps {
-        id: caps
-        anchors.fill: parent
-        sceneRoot: scene
-        depth: scene.snowDepth
-        raining: scene.rainAmt > 0.1
-        time: scene.time
-        paused: scene.paused
-        snowEnabled: scene.opt("snowOnIcons", true)
-        dripsEnabled: scene.opt("rainDrips", true)
-        capOffset: scene.opt("capOffset", 0.12)
-    }
 
 
     Component.onCompleted: {

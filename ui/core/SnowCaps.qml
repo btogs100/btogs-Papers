@@ -9,6 +9,7 @@ Item {
     property Item sceneRoot
     property bool snowEnabled: true
     property bool dripsEnabled: true
+    property bool splashEnabled: true
     property bool showOutlines: false
     property real capOffset: 0.12       // how far down the icon the snow sits (fraction of icon height)
     property real depth: 0              // 0..1 accumulated snow
@@ -20,7 +21,7 @@ Item {
     property var grids: []
     property double lastFullScan: 0
 
-    readonly property bool active: (snowEnabled && depth > 0.01) || (dripsEnabled && raining) || showOutlines
+    readonly property bool active: (snowEnabled && depth > 0.01) || ((dripsEnabled || splashEnabled) && raining) || showOutlines
 
     Timer {
         interval: 2500; repeat: true; triggeredOnStart: true
@@ -97,6 +98,7 @@ Item {
             Canvas {
                 id: cap
                 visible: caps.snowEnabled && caps.depth > 0.01
+                opacity: Math.min(1, caps.depth / 0.2)   // thin snow fades out instead of looking like a line
                 width: cell.width * 1.14
                 height: cell.width * 0.42
                 x: -cell.width * 0.07
@@ -131,6 +133,36 @@ Item {
                     ctx.strokeStyle = "rgba(255,255,255,0.9)";
                     ctx.lineWidth = 1;
                     ctx.stroke();
+                }
+            }
+
+            // raindrops bouncing off the top of the icon (driven by the scene clock)
+            Repeater {
+                model: caps.splashEnabled && caps.raining ? 4 : 0
+                delegate: Item {
+                    id: sp
+                    required property int index
+                    readonly property real h1: ((cell.index * 31 + index * 17) % 97) / 97
+                    readonly property real h2: ((cell.index * 13 + index * 41) % 89) / 89
+                    readonly property real period: 1.1 + h1 * 1.4
+                    readonly property real life: ((caps.time + h2 * 7) % period)
+                    readonly property real t: Math.min(life, 0.6)
+                    readonly property real sx: cell.width * (0.15 + 0.7 * h2)
+                    readonly property real sy: cell.height * caps.capOffset * 0.6
+                    visible: life < 0.6
+                    Repeater {
+                        model: 3
+                        delegate: Rectangle {
+                            required property int index
+                            readonly property real vx: (((sp.index * 7 + index * 11 + cell.index * 5) % 13) / 13 - 0.5) * 70
+                            readonly property real vy: 95 + (((sp.index * 3 + index * 19) % 7) / 7) * 60
+                            width: 3 + index * 0.8; height: width; radius: width / 2
+                            x: sp.sx + vx * sp.t - width / 2
+                            y: sp.sy - (vy * sp.t - 260 * sp.t * sp.t) - height
+                            color: "#dbe8ff"
+                            opacity: 0.9 * (1 - sp.t / 0.6)
+                        }
+                    }
                 }
             }
 

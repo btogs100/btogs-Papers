@@ -14,12 +14,16 @@ built to barely touch performance on a 4 GB, 1.1 GHz Chromebook.
 - **Your own**: videos, GIFs, animated WebP, pictures
 - **Weather effects on any wallpaper**: rain, snow, fog and lightning layered over Aurora, Fluid, Rainy Window
   or your own videos, either **synced to the real weather in your area** or a fixed weather
+- **Snow & rain physics**: snow piles up on the clock's letters and your desktop icons (and melts later);
+  rain splashes and bounces off them
 - **Clock faces** over any wallpaper: Lock screen, Mond (Rainmeter style), Analog, Stacked, Minimal, Ring,
   each with its own options (font, weight, size, position, color, accent, dial marks, second hand...)
 
 ![Clock faces](docs/screenshots/clocks.png)
 
 ![Weather effects](docs/screenshots/weather-effects.png)
+
+![Snow and rain physics](docs/screenshots/physics.png)
 
 ## Install
 Download the package for your system from [Releases](../../releases) (or build it, below), unpack, and run `./install.sh`.

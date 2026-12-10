@@ -242,6 +242,14 @@ ColumnLayout {
                         text: "Rain, snow, fog and lightning follow the weather outside, updated every 15 minutes. "
                               + "Your location is found automatically; to set a city, pick Live Weather and type it there."
                     }
+                    Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: "#26ffffff" }
+                    Label { text: "Snow & rain physics"; font.pixelSize: 15; font.weight: Font.DemiBold }
+                    SettingsForm {
+                        Layout.fillWidth: true
+                        schema: Catalog.PHYSICS
+                        values: gallery.cfg.physics
+                        onChanged: (key, value) => gallery.setSection("physics", key, value)
+                    }
                 }
             }
         }
