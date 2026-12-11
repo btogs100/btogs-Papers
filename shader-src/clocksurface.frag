@@ -12,6 +12,7 @@ layout(std140, binding = 0) uniform buf {
     float maxSnow;  // px of snow at depth 1
     float rain;     // 0..1
     float time;
+    float unit;     // render scale: pixel sizes below are in screen pixels * unit
 };
 layout(binding = 1) uniform sampler2D mask;
 //#include common
@@ -32,7 +33,7 @@ void main() {
 
     // ---- settled snow: empty pixel with letter "ground" a short way below it
     if (depth > 0.01) {
-        float lump = 0.65 + 0.55 * vnoise2(vec2(px.x / 9.0, 3.1)) + 0.2 * vnoise2(vec2(px.x / 3.0, 7.7));
+        float lump = 0.65 + 0.55 * vnoise2(vec2(px.x / (9.0 * unit), 3.1)) + 0.2 * vnoise2(vec2(px.x / (3.0 * unit), 7.7));
         float t = depth * maxSnow * lump;
         float g = -1.0;
         for (int k = 1; k <= 8; k++) {
@@ -44,10 +45,10 @@ void main() {
             // measure how thick the stroke is below this point and cap the snow to about that
             float gh = 0.0;
             for (int m = 0; m < 7; m++) {
-                float dy = g + 2.0 * pow(2.0, float(m));
+                float dy = g + 2.0 * unit * pow(2.0, float(m));
                 if (solid(px + vec2(0.0, dy)) > 0.5) gh = dy - g; else break;
             }
-            t = min(t, max(1.5, gh * 1.1));
+            t = min(t, max(1.5 * unit, gh * 1.1));
         }
         if (g > 0.0 && g <= t) {
             float a = 1.0 - smoothstep(t * 0.75, t, g * 1.0);
@@ -61,11 +62,11 @@ void main() {
     if (rain > 0.02) {
         float sy = -1.0;
         for (int k = 0; k <= 12; k++) {
-            float dy = float(k) * 2.0;
+            float dy = float(k) * 2.0 * unit;
             if (solid(px + vec2(0.0, dy)) > 0.5) { sy = px.y + dy; break; }
         }
         if (sy > 0.0) {
-            float cw = 15.0;
+            float cw = 15.0 * unit;
             float c0 = floor(px.x / cw);
             for (int n = -1; n <= 1; n++) {
                 float cell = c0 + float(n);
@@ -78,18 +79,18 @@ void main() {
                 float cx = (cell + 0.2 + 0.6 * fract(h * 3.9)) * cw;
                 for (int d = 0; d < 3; d++) {
                     float fd = float(d);
-                    float vx = (hash12(vec2(cell, fd + 1.3)) - 0.5) * 70.0;
-                    float vy = 75.0 + 60.0 * hash12(vec2(cell, fd + 5.1));
-                    vec2 pos = vec2(cx + vx * life, sy - (vy * life - 260.0 * life * life));
+                    float vx = (hash12(vec2(cell, fd + 1.3)) - 0.5) * 70.0 * unit;
+                    float vy = (75.0 + 60.0 * hash12(vec2(cell, fd + 5.1))) * unit;
+                    vec2 pos = vec2(cx + vx * life, sy - (vy * life - 260.0 * unit * life * life));
                     if (pos.y > sy) continue;
-                    float r = 1.5 + 0.6 * fd;
+                    float r = (1.5 + 0.6 * fd) * unit;
                     float dd = length(px - pos);
                     float a = (1.0 - smoothstep(r * 0.4, r, dd)) * (1.0 - life / 0.55);
                     o = over(o, vec3(0.85, 0.9, 1.0), a * 0.85);
                 }
                 // the impact crown right at the surface
-                float crown = (1.0 - smoothstep(0.0, 0.12, life)) * (1.0 - smoothstep(1.0, 4.0, abs(px.x - cx)))
-                            * (1.0 - smoothstep(0.0, 2.5, sy - px.y));
+                float crown = (1.0 - smoothstep(0.0, 0.12, life)) * (1.0 - smoothstep(1.0 * unit, 4.0 * unit, abs(px.x - cx)))
+                            * (1.0 - smoothstep(0.0, 2.5 * unit, sy - px.y));
                 o = over(o, vec3(0.9, 0.94, 1.0), crown * 0.7);
             }
         }

@@ -123,13 +123,21 @@ Item {
             evolve += 0.12;
         }
         bakeSky.update(); bakeClouds.update();
-        if (target === 0) { skyA.scheduleUpdate(); cloudA.scheduleUpdate(); panA = 0; }
-        else { skyB.scheduleUpdate(); cloudB.scheduleUpdate(); panB = 0; }
+        if (target === 0) { skyA.scheduleUpdate(); panA = 0; }
+        else { skyB.scheduleUpdate(); panB = 0; }
+        cloudLater.target = target;
+        cloudLater.restart();
         front = target;
         if (instant) { mixV = 0; mixTarget = 0; }
         else startFade.restart();
     }
-    Timer { id: startFade; interval: 120; onTriggered: scene.mixTarget = scene.front }
+    Timer {
+        id: cloudLater
+        property int target: 0
+        interval: 150
+        onTriggered: (target === 0 ? cloudA : cloudB).scheduleUpdate()
+    }
+    Timer { id: startFade; interval: 400; onTriggered: scene.mixTarget = scene.front }
 
     onWeatherOverrideChanged: if (ready) { if (weatherOverride === 0) snowDepth = 0; applyWeather(); }
     onHourOverrideChanged: if (ready) bake(false)
@@ -149,27 +157,24 @@ Item {
 
     // ---------------- frame driver ----------------
     property double lastTick: 0
-    Timer {
-        id: tick
-        interval: Math.round(1000 / Math.max(1, scene.fps))
-        repeat: true
-        running: scene.ready && !scene.paused && scene.visible
-        onRunningChanged: scene.lastTick = Date.now()
-        onTriggered: {
-            var t = Date.now();
-            var dt = Math.min(0.5, (t - scene.lastTick) / 1000);
-            scene.lastTick = t;
-            scene.time = (scene.time + dt) % 7200;  // keep shader math precise on long uptimes
-            var lim = scene.widthScale - 1;
-            scene.panA = Math.min(lim, scene.panA + dt * scene.panSpeed);
-            scene.panB = Math.min(lim, scene.panB + dt * scene.panSpeed);
-            if (scene.fading) {
-                var step = dt / 4.0;
-                scene.mixV = scene.mixTarget > scene.mixV ? Math.min(scene.mixTarget, scene.mixV + step)
-                                                          : Math.max(scene.mixTarget, scene.mixV - step);
-            } else if (scene.pendingBake || (scene.front === 0 ? scene.panA : scene.panB) > 0.2) {
-                scene.bake(false);
-            }
+    // Driven by WallpaperHost's single shared frame clock (one timer for everything,
+    // so separate animations never add up to extra redraws).
+    readonly property int wantFps: ready && visible ? fps : 0
+    // Qt draws one extra frame after any cached texture updates. The expensive composite is
+    // therefore rendered into a cache once per tick, so that extra frame is just a cheap copy.
+    function redraw() { compositeView.scheduleUpdate(); }
+    readonly property real frameScale: quality === 0 ? 0.75 : 1.0
+    function advance(dt) {
+        time = (time + dt) % 7200;  // keep shader math precise on long uptimes
+        redraw();
+        var lim = widthScale - 1;
+        panA = Math.min(lim, panA + dt * panSpeed);
+        panB = Math.min(lim, panB + dt * panSpeed);
+        if (fading) {
+            var step = dt / 4.0;
+            mixV = mixTarget > mixV ? Math.min(mixTarget, mixV + step) : Math.max(mixTarget, mixV - step);
+        } else if (pendingBake || (front === 0 ? panA : panB) > 0.2) {
+            bake(false);
         }
     }
     // sun/moon move slowly: re-bake every 6 minutes
@@ -191,7 +196,11 @@ Item {
     }
 
     // ---------------- hidden bake passes ----------------
-    readonly property real bakeScale: quality === 0 ? 0.4 : quality === 1 ? 0.6 : 0.85
+    // render the expensive sky/clouds small (they're soft) and cap the size so one bake
+    // never keeps a small GPU busy for long
+    readonly property real bakeScale: quality === 0 ? 0.32 : quality === 1 ? 0.5 : 0.8
+    readonly property int bakeMaxW: quality === 0 ? 520 : quality === 1 ? 820 : 1400
+    function bakeSize(w, h) { var k = Math.min(bakeScale, bakeMaxW / Math.max(1, w)); return Qt.size(Math.ceil(w * k), Math.ceil(h * k)); }
 
     ShaderEffect {
         id: bakeSky
@@ -206,7 +215,7 @@ Item {
         property real haze: Math.min(1, scene.look.cover * scene.look.cover * 0.5 + scene.look.fog)
         property real overcast: Astro.smoothstep(0.75, 1.0, scene.look.cover)
         property real night: 1 - scene.light.day
-        property real steps: scene.quality === 0 ? 10 : 14
+        property real steps: scene.quality === 0 ? 8 : 12
         fragmentShader: Qt.resolvedUrl("../../shaders/sky.frag.qsb")
     }
     ShaderEffect {
@@ -226,22 +235,38 @@ Item {
         property real darkness: scene.look.dark
         property point wind: Qt.point(scene.windOffX, scene.windOffZ)
         property real evolve: scene.evolve
-        property real steps: scene.quality === 0 ? 18 : scene.quality === 1 ? 26 : 38
+        property real steps: scene.quality === 0 ? 14 : scene.quality === 1 ? 22 : 36
+        property real octaves: scene.quality === 0 ? 3 : 4
+        property real lightSteps: scene.quality === 0 ? 2 : scene.quality === 1 ? 3 : 4
         fragmentShader: Qt.resolvedUrl("../../shaders/clouds.frag.qsb")
     }
     ShaderEffectSource { id: skyA; sourceItem: bakeSky; hideSource: true; live: false; smooth: true
-        textureSize: Qt.size(Math.ceil(scene.width * scene.bakeScale), Math.ceil(scene.height * scene.bakeScale)) }
+        textureSize: scene.bakeSize(scene.width, scene.height) }
     ShaderEffectSource { id: skyB; sourceItem: bakeSky; hideSource: true; live: false; smooth: true
         textureSize: skyA.textureSize }
     ShaderEffectSource { id: cloudA; sourceItem: bakeClouds; hideSource: true; live: false; smooth: true
-        textureSize: Qt.size(Math.ceil(scene.width * scene.widthScale * scene.bakeScale), Math.ceil(scene.height * scene.bakeScale)) }
+        textureSize: scene.bakeSize(scene.width * scene.widthScale, scene.height) }
     ShaderEffectSource { id: cloudB; sourceItem: bakeClouds; hideSource: true; live: false; smooth: true
         textureSize: cloudA.textureSize }
 
     // ---------------- the visible per-frame composite ----------------
+    ShaderEffectSource {
+        id: compositeView
+        anchors.fill: parent
+        sourceItem: composite
+        hideSource: true
+        live: false
+        // Low quality draws the per-frame composite at 75% size
+        textureSize: Qt.size(Math.max(1, Math.round(scene.width * scene.frameScale)), Math.max(1, Math.round(scene.height * scene.frameScale)))
+        smooth: true
+        z: -1
+    }
+    onWidthChanged: if (ready) redraw()
+    onHeightChanged: if (ready) redraw()
     ShaderEffect {
         id: composite
-        anchors.fill: parent
+        width: Math.max(1, Math.round(scene.width * scene.frameScale)); height: Math.max(1, Math.round(scene.height * scene.frameScale))
+        z: -2
         property real aspect: scene.aspect
         property real tanHalf: scene.tanHalf
         property real pitch: scene.pitch
@@ -250,7 +275,7 @@ Item {
         property vector3d moonDir: scene.moonDir
         property vector3d sunColor: Astro.v3(scene.light.sunColor)
         property vector3d fogColor: Astro.v3(scene.light.fog)
-        property point res: Qt.point(scene.width, scene.height)
+        property point res: Qt.point(width, height)
         property real sunVis: Astro.smoothstep(-1.5, 1.5, scene.sunAlt) * (1 - Astro.smoothstep(0.5, 0.95, scene.look.cover))
         property real moonVis: (1 - scene.light.day) * Astro.smoothstep(-1, 3, scene.moonAlt) * (scene.moonIllum > 0.03 ? 1 : 0)
         property real moonPhase: scene.moonPhaseV
@@ -267,6 +292,7 @@ Item {
         property real stars: scene.starAmt
         property real wind: scene.windAmt
         property real cloudCover: scene.look.cover
+        property real lowq: scene.quality === 0 ? 1.0 : 0.0
         property real scrim: scene.scrim
         property real clockY: 0.5 + scene.clockOffsetY
         property variant skyA: skyA
@@ -282,6 +308,6 @@ Item {
         refreshAstro();
         applyWeather();
         ready = true;
-        Qt.callLater(function () { scene.bake(true); });
+        Qt.callLater(function () { scene.bake(true); scene.redraw(); });
     }
 }

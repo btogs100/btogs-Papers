@@ -33,6 +33,8 @@ Item {
     property real snowDepth: 0
     property real rainAmt: 0
     property real fxTime: 0
+    readonly property int wantFps: show ? surface.wantFps : 0
+    function advance(dt) { if (show) surface.advance(dt); }
 
     property var nowDate: new Date()
     readonly property var weights: [Font.Thin, Font.Light, Font.Normal, Font.Medium, Font.DemiBold, Font.Bold]
@@ -83,6 +85,7 @@ Item {
     }
 
     ClockSurface {
+        id: surface
         z: 2
         face: faceLoader.item ? faceLoader : null
         anchors.fill: faceLoader

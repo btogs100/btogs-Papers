@@ -129,8 +129,8 @@ var PHYSICS = [
 ];
 
 var PERF = [
-    { key: "quality", label: "Quality", type: "choice", def: 1, options: ["Low (fastest)", "Balanced", "High"] },
-    { key: "maxFps", label: "Max frame rate", type: "choice", def: 24,
+    { key: "quality", label: "Quality", type: "choice", def: 0, options: ["Low (recommended for Chromebooks)", "Balanced", "High"] },
+    { key: "maxFps", label: "Max frame rate", type: "choice", def: 15,
       options: [{ label: "12 fps", value: 12 }, { label: "15 fps", value: 15 }, { label: "24 fps", value: 24 }, { label: "30 fps", value: 30 }] },
     { key: "pauseCovered", label: "Pause when a maximized or fullscreen window covers the desktop", type: "bool", def: true },
     { key: "battery", label: "On battery", type: "choice", def: 1,
@@ -149,7 +149,7 @@ function withDefaults(schema, values) {
 }
 
 function defaults() {
-    return { version: 1, active: "weather", scenes: {}, library: [], clock: defaultsOf(CLOCK), perf: defaultsOf(PERF), fx: defaultsOf(FX), physics: defaultsOf(PHYSICS) };
+    return { version: 2, active: "weather", scenes: {}, library: [], clock: defaultsOf(CLOCK), perf: defaultsOf(PERF), fx: defaultsOf(FX), physics: defaultsOf(PHYSICS) };
 }
 
 function parse(json) {
@@ -157,13 +157,15 @@ function parse(json) {
     try { c = json ? JSON.parse(json) : null; } catch (e) { c = null; }
     var d = defaults();
     if (!c || typeof c !== "object") return d;
+    // version 2 switched to lighter performance defaults: older saved settings get them too
+    var perf = (c.version || 1) < 2 ? null : c.perf;
     return {
-        version: 1,
+        version: 2,
         active: c.active || d.active,
         scenes: c.scenes || {},
         library: c.library || [],
         clock: withDefaults(CLOCK, c.clock),
-        perf: withDefaults(PERF, c.perf),
+        perf: withDefaults(PERF, perf),
         fx: withDefaults(FX, c.fx),
         physics: withDefaults(PHYSICS, c.physics)
     };

@@ -22,6 +22,8 @@ layout(std140, binding = 0) uniform buf {
     vec2 wind;          // world offset (km)
     float evolve;       // slow shape evolution
     float steps;        // 12..40
+    float octaves;      // 2..4 noise detail (quality)
+    float lightSteps;   // 2..4 shadow samples (quality)
 };
 
 //#include common
@@ -56,7 +58,7 @@ float density(vec3 w, int oct) {
     float prof = smoothstep(0.0, 0.1, hf) * (1.0 - smoothstep(0.25 + 0.65 * d, 0.3 + 0.7 * d, hf));
     d *= prof;
     // erode edges with fine detail for crisp, cauliflower borders
-    if (oct > 2 && d > 0.0 && d < 0.75) {
+    if (oct > 3 && d > 0.0 && d < 0.75) {
         float det = vnoise3(q * 4.1 + 2.3);
         d = max(0.0, d - (1.0 - d) * det * 0.5);
     }
@@ -92,14 +94,16 @@ void main() {
     for (int i = 0; i < 40; i++) {
         if (float(i) >= n || T < 0.02) break;
         vec3 w = rd * t + off;
-        float d = density(w, 4);
+        float d = density(w, int(octaves));
         if (d > 0.002) {
             // light march toward the light
             float ld = 0.0;
             vec3 lp = w;
+            float ls = 1.28 / lightSteps;
             for (int j = 0; j < 4; j++) {
-                lp += lightDir * 0.32;
-                ld += density(lp, 2) * 0.32;
+                if (float(j) >= lightSteps) break;
+                lp += lightDir * ls;
+                ld += density(lp, 2) * ls;
             }
             float hf = clamp((w.y - BASE) / (TOP - BASE), 0.0, 1.0);
             float beer = exp(-ld * absorb * 1.5) + 0.25 * exp(-ld * absorb * 0.35);

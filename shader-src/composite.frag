@@ -31,6 +31,7 @@ layout(std140, binding = 0) uniform buf {
     float stars;
     float wind;
     float cloudCover;
+    float lowq;
     float scrim;
     float clockY;
 };
@@ -171,9 +172,14 @@ void main() {
                 vec2 cuv = vec2((id.x + c.x) / 9.0 / aspect, 1.0 - (id.y + c.y) / 9.0);
                 vec2 duv = vec2(f.x - c.x, -(f.y - c.y)) / 9.0;
                 duv.x /= aspect;
-                vec2 ruv = clamp(cuv - duv * 5.0 + vec2(0.0, 0.04), 0.0, 1.0);
-                vec3 rrd = viewDir(vec2(ruv.x, 1.0 - ruv.y), aspect, tanHalf, pitch);
-                vec3 refr = background(ruv, rrd, false);
+                vec3 refr;
+                if (lowq > 0.5) {
+                    refr = col * 1.08 + 0.02;   // Low quality: no refraction lookup
+                } else {
+                    vec2 ruv = clamp(cuv - duv * 5.0 + vec2(0.0, 0.04), 0.0, 1.0);
+                    vec3 rrd = viewDir(vec2(ruv.x, 1.0 - ruv.y), aspect, tanHalf, pitch);
+                    refr = background(ruv, rrd, false);
+                }
                 float rim = smoothstep(0.6, 1.0, r2);
                 vec3 dc = refr * (1.0 + 0.12 * (1.0 - r2)) * (1.0 - rim * 0.22);
                 float spec = smoothstep(0.32, 0.0, length(d - vec2(-0.32, 0.38)));
@@ -188,9 +194,9 @@ void main() {
     // falling rain streaks, three depth layers
     if (rain > 0.0) {
         vec2 p = vec2(suv.x * aspect, suv.y);
-        float r = rainLayer(p, 55.0, 3.4, 0.55, 0.05, 1.0, rain) * 0.10
-                + rainLayer(p, 30.0, 2.2, 0.60, 0.07, 7.0, rain * 0.9) * 0.16
-                + rainLayer(p, 14.0, 1.4, 0.65, 0.09, 13.0, rain * 0.6) * 0.20;
+        float r = rainLayer(p, 30.0, 2.2, 0.60, 0.07, 7.0, rain * 0.9) * 0.18
+                + rainLayer(p, 14.0, 1.4, 0.65, 0.09, 13.0, rain * 0.6) * 0.22;
+        if (lowq < 0.5) r += rainLayer(p, 55.0, 3.4, 0.55, 0.05, 1.0, rain) * 0.10;
         vec3 rc = mix(vec3(0.75, 0.8, 0.88), col + 0.25, 0.4);
         col = mix(col, rc, clamp(r, 0.0, 1.0));
         col *= 1.0 - rain * 0.08;
@@ -199,9 +205,9 @@ void main() {
     // snow, three depth layers (near flakes are bigger and softer)
     if (snow > 0.0) {
         vec2 p = vec2(suv.x * aspect, suv.y);
-        float s = snowLayer(p, 34.0, 0.9, 0.10, 2.0, snow) * 0.55
-                + snowLayer(p, 18.0, 0.55, 0.13, 5.0, snow * 0.8) * 0.75
+        float s = snowLayer(p, 18.0, 0.55, 0.13, 5.0, snow * 0.8) * 0.75
                 + snowLayer(p, 8.0, 0.33, 0.12, 9.0, snow * 0.45) * 0.9;
+        if (lowq < 0.5) s += snowLayer(p, 34.0, 0.9, 0.10, 2.0, snow) * 0.55;
         col = mix(col, vec3(0.97, 0.98, 1.0), clamp(s, 0.0, 1.0));
     }
 

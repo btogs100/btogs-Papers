@@ -50,10 +50,8 @@ Item {
             cache: false
         }
     }
-    Timer {
-        interval: 66; repeat: true
-        running: sc.zoom && !sc.paused
-        onTriggered: sc.zoomT += 0.066
-    }
+    // driven by WallpaperHost's shared frame clock
+    readonly property int wantFps: zoom ? 12 : 0
+    function advance(dt) { zoomT += dt; }
     Rectangle { anchors.fill: parent; color: "black"; opacity: sc.opt("dim", 0) }
 }

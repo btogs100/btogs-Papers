@@ -9,7 +9,8 @@ Item {
     property var settings: ({})
     property bool paused: false
     property int maxFps: 24
-    property bool preview: false        // force effects even without network (thumbnails/tests)
+    property bool preview: false
+    property real frameScale: 1.0      // 0.75 on Low quality (set by the host)        // force effects even without network (thumbnails/tests)
 
     function opt(k, d) { return settings && settings[k] !== undefined ? settings[k] : d; }
     readonly property int mode: opt("mode", 0)            // 0 = sync, else Astro.PRESETS index
@@ -41,16 +42,10 @@ Item {
     property real flash: 0
     property double last: 0
 
-    Timer {
-        interval: Math.round(1000 / fx.fps); repeat: true
-        running: fx.visible && fx.anything && !fx.paused
-        onRunningChanged: fx.last = Date.now()
-        onTriggered: {
-            var t = Date.now();
-            fx.time = (fx.time + Math.min(0.5, (t - fx.last) / 1000)) % 3600;
-            fx.last = t;
-        }
-    }
+    // driven by WallpaperHost's shared frame clock
+    readonly property int wantFps: visible && anything ? fps : 0
+    function advance(dt) { time = (time + dt) % 3600; view.scheduleUpdate(); }
+    onAnythingChanged: if (anything) view.scheduleUpdate()
     Timer {
         interval: 5000; repeat: true
         running: fx.visible && fx.storm && !fx.paused
@@ -70,12 +65,23 @@ Item {
         return Math.max(0, Math.min(1, (Math.min(h - 6, 19 - h) + 1) / 2));
     }
 
-    ShaderEffect {
+    // rendered into a cache once per tick (see WeatherScene.redraw for why)
+    ShaderEffectSource {
+        id: view
         anchors.fill: parent
         visible: fx.anything
+        sourceItem: fxShader
+        hideSource: true
+        live: false
+        textureSize: Qt.size(Math.max(1, fxShader.width), Math.max(1, fxShader.height))
+        smooth: true
+    }
+    ShaderEffect {
+        id: fxShader
+        width: Math.max(1, Math.round(fx.width * fx.frameScale)); height: Math.max(1, Math.round(fx.height * fx.frameScale))
         property real time: fx.time
         property real aspect: fx.width / Math.max(1, fx.height)
-        property point res: Qt.point(fx.width, fx.height)
+        property point res: Qt.point(width, height)
         property real rain: fx.rainAmt
         property real snow: fx.snowAmt
         property real fog: fx.fogAmt

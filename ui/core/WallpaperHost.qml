@@ -59,6 +59,7 @@ Item {
         settings: host.cfg.fx
         paused: host.paused
         maxFps: host.maxFps
+        frameScale: host.cfg.perf.quality === 0 ? 0.75 : 1.0
     }
     Binding {
         target: sceneLoader.item; property: "scrim"; value: host.cfg.clock.show ? 1.0 : 0.0
@@ -79,6 +80,28 @@ Item {
     readonly property bool cold: fixedWeather || !weatherService.wx || weatherService.wx.tempC <= 1.5
     readonly property real fxTime: weatherActive ? (scene && scene.time !== undefined ? scene.time : 0) : fxLayer.time
     property real snowDepth: 0
+
+    // ---------------- the one shared frame clock ----------------
+    // Every animation advances from this single timer, so the frame rate cap really holds
+    // (separate timers would each trigger their own redraws).
+    readonly property int wantFps: Math.max(scene && scene.wantFps !== undefined ? scene.wantFps : 0,
+                                            fxOn ? fxLayer.wantFps : 0,
+                                            clockItem.wantFps)
+    readonly property int tickFps: Math.min(maxFps, wantFps)
+    property double lastTick: 0
+    Timer {
+        interval: Math.round(1000 / Math.max(1, host.tickFps)); repeat: true
+        running: !host.paused && host.tickFps > 0
+        onRunningChanged: host.lastTick = Date.now()
+        onTriggered: {
+            var t = Date.now();
+            var dt = Math.min(0.5, (t - host.lastTick) / 1000);
+            host.lastTick = t;
+            if (host.scene && host.scene.advance) host.scene.advance(dt);
+            if (host.fxOn) fxLayer.advance(dt);
+            clockItem.advance(dt);
+        }
+    }
     Timer {
         // snow builds up while it snows (fast in fixed/preview weather) and melts otherwise
         interval: 5000; repeat: true; running: !host.paused
@@ -125,6 +148,7 @@ Item {
     }
 
     Clock {
+        id: clockItem
         anchors.fill: parent
         show: host.cfg.clock.show
         style: host.cfg.clock.style

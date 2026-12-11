@@ -85,6 +85,7 @@ Item {
                 var r = ic.mapToItem(caps, 0, 0, ic.width, ic.height);
                 if (r.x + r.width < 0 || r.y + r.height < 0 || r.x > width || r.y > height) continue;
                 list.push({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) });
+                if (list.length >= 40) break;   // safety cap: effects for at most 40 icons
             }
         }
         if (JSON.stringify(list) !== JSON.stringify(rects)) rects = list;

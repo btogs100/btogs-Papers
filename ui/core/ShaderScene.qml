@@ -19,17 +19,12 @@ Item {
     property real time: 37.0
     property double last: 0
 
-    Timer {
-        interval: Math.round(1000 / sc.fps); repeat: true
-        running: !sc.paused && sc.visible && sc.entry !== null
-        onRunningChanged: sc.last = Date.now()
-        onTriggered: {
-            var t = Date.now();
-            var dt = Math.min(0.25, (t - sc.last) / 1000);
-            sc.last = t;
-            sc.time = (sc.time + dt * sc.opt("speed", 1.0)) % 3600;
-        }
-    }
+    // driven by WallpaperHost's shared frame clock
+    readonly property int wantFps: visible && entry !== null ? fps : 0
+    function advance(dt) { time = (time + Math.min(0.25, dt) * opt("speed", 1.0)) % 3600; view.scheduleUpdate(); }
+    onSettingsChanged: view.scheduleUpdate()
+    onRenderScaleChanged: view.scheduleUpdate()
+    Component.onCompleted: view.scheduleUpdate()
 
     ShaderEffect {
         id: fx
@@ -46,10 +41,11 @@ Item {
         fragmentShader: sc.entry && sc.entry.shader ? Qt.resolvedUrl("../../shaders/" + sc.entry.shader + ".frag.qsb") : ""
     }
     ShaderEffectSource {
+        id: view
         anchors.fill: parent
         sourceItem: fx
         hideSource: true
-        live: true
+        live: false
         smooth: true
         textureSize: Qt.size(fx.width, fx.height)
     }
