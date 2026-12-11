@@ -44,6 +44,7 @@ ColumnLayout {
             // choice
             ComboBox {
                 visible: row.s.type === "choice"
+                wheelEnabled: false
                 Layout.preferredWidth: 260
                 model: row.s.type === "choice" ? row.s.options.map(Catalog.optionLabel) : []
                 currentIndex: {
@@ -57,6 +58,7 @@ ColumnLayout {
             // slider
             Slider {
                 visible: row.s.type === "slider"
+                wheelEnabled: false
                 Layout.preferredWidth: 260
                 from: row.s.from !== undefined ? row.s.from : 0
                 to: row.s.to !== undefined ? row.s.to : 1
@@ -81,6 +83,7 @@ ColumnLayout {
             // font
             ComboBox {
                 visible: row.s.type === "font"
+                wheelEnabled: false
                 Layout.preferredWidth: 260
                 model: row.s.type === "font" ? ["System default"].concat(Qt.fontFamilies()) : []
                 currentIndex: row.s.type === "font" ? (row.v === "" ? 0 : Math.max(0, model.indexOf(row.v))) : -1

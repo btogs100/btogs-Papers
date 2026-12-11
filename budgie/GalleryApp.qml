@@ -52,12 +52,10 @@ ApplicationWindow {
         }
     }
 
-    ScrollView {
+    ScrollPage {
         anchors.fill: parent
-        contentWidth: availableWidth
         Gallery {
-            x: 24; y: 18
-            width: app.width - 48
+            width: parent.width
             platform: "budgie"
             accent: "#00c4de"
             configJson: app.json
