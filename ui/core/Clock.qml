@@ -91,7 +91,7 @@ Item {
         anchors.fill: faceLoader
         anchors.margins: -pad
         pad: Math.max(20, clock.timeSize * 0.25)
-        maxSnow: Math.max(6, clock.timeSize * 0.09)
+        maxSnow: Math.max(4, Math.min(14, faceLoader.height * 0.04))
         depth: clock.snowDepth
         rain: clock.rainAmt
         time: clock.fxTime

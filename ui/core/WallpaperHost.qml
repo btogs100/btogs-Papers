@@ -124,6 +124,8 @@ Item {
         dripsEnabled: host.cfg.physics.rainIcons
         splashEnabled: host.cfg.physics.rainIcons
         capOffset: host.cfg.physics.capOffset
+        taskbarEnabled: host.cfg.physics.snowTaskbar
+        taskbarLift: host.cfg.physics.taskbarLift
     }
 
     // Shown if a wallpaper can't load (for example video support isn't installed)

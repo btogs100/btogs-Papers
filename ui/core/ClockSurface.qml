@@ -12,7 +12,8 @@ Item {
     property real rain: 0
     property real time: 0
     property real maxSnow: 12
-    property real renderScale: 0.6
+    // full size for still snow (it's only redrawn every few seconds); 60% while rain splashes animate
+    property real renderScale: rain > 0.02 ? 0.6 : 1.0
 
     visible: face !== null && (depth > 0.01 || rain > 0.02)
 

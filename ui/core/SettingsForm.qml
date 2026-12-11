@@ -68,7 +68,7 @@ ColumnLayout {
             }
             Label {
                 visible: row.s.type === "slider"
-                text: row.s.type !== "slider" ? "" : row.s.percent ? Math.round(row.v * 100) + "%" : Number(row.v).toFixed(2)
+                text: row.s.type !== "slider" ? "" : row.s.percent ? Math.round(row.v * 100) + "%" : row.s.unit ? Math.round(row.v) + " " + row.s.unit : Number(row.v).toFixed(2)
                 opacity: 0.7
                 Layout.preferredWidth: 48
             }
