@@ -81,6 +81,21 @@ Item {
     readonly property real fxTime: weatherActive ? (scene && scene.time !== undefined ? scene.time : 0) : fxLayer.time
     property real snowDepth: 0
 
+    // Snow on the icons, taskbar and clock belongs to the weather that made it:
+    // switching wallpaper or weather effects starts clean instead of slowly melting.
+    readonly property string effectsKey: cfg.active + "|" + cfg.fx.enabled + "|" + cfg.fx.mode
+    onEffectsKeyChanged: snowDepth = 0
+    // the "Clear snow & refresh effects" button stamps physics.clearAt
+    readonly property real clearAt: cfg.physics.clearAt || 0
+    // only a press from the last minute counts, so a saved old stamp never fires at startup
+    onClearAtChanged: if (clearAt > 0 && Math.abs(Date.now() - clearAt) < 60000) clearEffects()
+    function clearEffects() {
+        snowDepth = 0;
+        snowCaps.refresh();
+        if (scene && scene.bake) scene.bake(false);
+        else if (scene && scene.redraw) scene.redraw();
+    }
+
     // ---------------- the one shared frame clock ----------------
     // Every animation advances from this single timer, so the frame rate cap really holds
     // (separate timers would each trigger their own redraws).
@@ -114,6 +129,7 @@ Item {
     }
 
     SnowCaps {
+        id: snowCaps
         anchors.fill: parent
         sceneRoot: host
         depth: host.snowDepth

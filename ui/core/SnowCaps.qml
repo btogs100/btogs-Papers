@@ -142,6 +142,11 @@ Item {
         if (JSON.stringify(l) !== JSON.stringify(ledges)) ledges = l;
     }
     onTaskbarEnabledChanged: scan()
+    // forget everything and look for icons and panels again
+    function refresh() {
+        grids = []; rects = []; ledges = []; containment = null; lastFullScan = 0;
+        scan();
+    }
 
     // Natural snow outline: one smooth drift whose top rises and falls (broad waves plus
     // small clumps), tapers off at the ends, and sags over the front edge in a few places.

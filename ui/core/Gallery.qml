@@ -243,7 +243,20 @@ ColumnLayout {
                               + "Your location is found automatically; to set a city, pick Live Weather and type it there."
                     }
                     Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: "#26ffffff" }
-                    Label { text: "Snow & rain physics"; font.pixelSize: 15; font.weight: Font.DemiBold }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: "Snow & rain physics"; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                        Button {
+                            text: "Clear snow & refresh effects"
+                            icon.name: "view-refresh"
+                            onClicked: gallery.setSection("physics", "clearAt", Date.now())
+                            ToolTip.visible: hovered
+                            ToolTip.delay: 600
+                            ToolTip.text: gallery.platform === "kde"
+                                ? "Removes the snow on icons, the taskbar and the clock and redraws the wallpaper (press Apply)."
+                                : "Removes the snow on icons, the taskbar and the clock and redraws the wallpaper."
+                        }
+                    }
                     SettingsForm {
                         Layout.fillWidth: true
                         schema: Catalog.PHYSICS
