@@ -148,6 +148,51 @@ Item {
         scan();
     }
 
+    // A clear water drop: tinted body, dark refracting edge, light caught at the bottom, sharp highlight.
+    function paintDrop(ctx, W, H) {
+        ctx.reset();
+        var r = W / 2 - 0.5, cx = W / 2, cy = H - r - 0.5;
+        // a bulb hanging from a short neck that's attached along the edge above
+        ctx.beginPath();
+        ctx.moveTo(cx - r * 0.7, 0);
+        ctx.bezierCurveTo(cx - r * 0.5, H * 0.06, cx - r * 0.5, cy - r * 0.95, cx - r * 0.66, cy - r * 0.75);
+        ctx.arc(cx, cy, r, Math.PI + 0.85, -0.85 + Math.PI * 2, true);
+        ctx.bezierCurveTo(cx + r * 0.5, cy - r * 0.95, cx + r * 0.5, H * 0.06, cx + r * 0.7, 0);
+        ctx.closePath();
+        // clear water, with only the round bulb darkening towards its sides
+        ctx.fillStyle = "rgba(190,210,235,0.16)";
+        ctx.fill();
+        ctx.lineWidth = 0.6;
+        ctx.strokeStyle = "rgba(10,20,35,0.22)";
+        ctx.stroke();
+        ctx.save();
+        ctx.clip();
+        var g = ctx.createRadialGradient(cx - r * 0.1, cy - r * 0.45, r * 0.3, cx, cy - r * 0.45, r * 1.42);
+        g.addColorStop(0.0, "rgba(0,0,0,0)");
+        g.addColorStop(0.7, "rgba(20,30,50,0.06)");
+        g.addColorStop(1.0, "rgba(20,30,50,0.45)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.rect(0, 0, W, H);
+        ctx.fill();
+        ctx.restore();
+        // light gathered just inside the lower edge, fading at both ends
+        var c = ctx.createLinearGradient(cx - r, 0, cx + r, 0);
+        c.addColorStop(0.0, "rgba(235,245,255,0)");
+        c.addColorStop(0.55, "rgba(235,245,255,0.45)");
+        c.addColorStop(1.0, "rgba(235,245,255,0)");
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.78, Math.PI * 0.18, Math.PI * 0.72, false);
+        ctx.lineWidth = Math.max(0.7, r * 0.16);
+        ctx.strokeStyle = c;
+        ctx.stroke();
+        // small sharp highlight
+        ctx.beginPath();
+        ctx.ellipse(cx - r * 0.5, cy - r * 0.55, r * 0.22, r * 0.3);   // bounding box
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.fill();
+    }
+
     // Natural snow outline: one smooth drift whose top rises and falls (broad waves plus
     // small clumps), tapers off at the ends, and sags over the front edge in a few places.
     function snowPath(ctx, W, base, hh, seed, overhang) {
@@ -273,24 +318,29 @@ Item {
                 }
             }
 
-            // raindrop that swells under the icon and falls (driven by the scene clock, no extra animations)
-            Rectangle {
+            // raindrop that swells under the icon, stretches and falls (driven by the scene clock).
+            // The teardrop is painted once; growing and stretching are just transforms.
+            Item {
                 id: drip
                 readonly property real period: 4.5 + cell.seed * 5
                 readonly property real ph: (caps.time + cell.seed * 13) % period
                 readonly property real grow: Math.min(1, ph / 2.2)
                 readonly property real fall: Math.max(0, (ph - 2.2) / 0.45)
+                readonly property real size: Math.max(5, cell.width * 0.1)
                 visible: caps.dripsEnabled && caps.raining && fall < 1
-                width: Math.max(3, cell.width * 0.075) * (0.5 + 0.5 * grow)
-                height: width * (1.15 + fall * 0.6)
-                radius: width / 2
+                width: size; height: size * 1.22
                 x: cell.width * (0.3 + cell.seed * 0.4) - width / 2
-                y: cell.height * 0.92 + fall * fall * cell.height * 1.2
-                opacity: 0.75 * (1 - fall)
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: "#e8f3ff" }
-                    GradientStop { position: 0.6; color: "#8fb3d9" }
-                    GradientStop { position: 1.0; color: "#ffffff" }
+                y: cell.height * 0.97 + fall * fall * cell.height * 1.2
+                opacity: 1 - fall * fall
+                transform: Scale {
+                    origin.x: drip.width / 2; origin.y: 0
+                    xScale: (0.35 + 0.65 * drip.grow) * (1 - 0.15 * drip.fall)
+                    yScale: (0.3 + 0.7 * drip.grow) * (1 + 0.5 * drip.fall)   // stretches as it lets go
+                }
+                Canvas {
+                    anchors.fill: parent
+                    onWidthChanged: requestPaint()
+                    onPaint: caps.paintDrop(getContext("2d"), width, height)
                 }
             }
         }

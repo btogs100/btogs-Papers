@@ -154,40 +154,24 @@ void main() {
         col = mix(col, fogColor, clamp(f, 0.0, 0.93));
     }
 
-    // glass droplets (refract an inverted, minified view of the scene)
+    // water on the glass: metaball drops that act as tiny lenses
     if (drops > 0.0) {
-        vec2 gp = vec2(suv.x * aspect, suv.y) * 9.0;
-        vec2 id = floor(gp);
-        vec2 f = fract(gp);
-        float h = hash12(id + 11.0);
-        float life = fract(time * (0.015 + 0.02 * h) + h * 13.0);
-        float on = smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.75, 0.95, life));
-        if (h < drops * 0.45 && on > 0.0) {
-            vec2 c = 0.25 + hash22(id + 2.0) * 0.5;
-            float r = mix(0.05, 0.13, fract(h * 7.0)) * (0.6 + 0.4 * on);
-            vec2 d = (f - c) / r;
-            d.y *= 0.92;
-            float r2 = dot(d, d);
-            if (r2 < 1.0) {
-                vec2 cuv = vec2((id.x + c.x) / 9.0 / aspect, 1.0 - (id.y + c.y) / 9.0);
-                vec2 duv = vec2(f.x - c.x, -(f.y - c.y)) / 9.0;
-                duv.x /= aspect;
-                vec3 refr;
-                if (lowq > 0.5) {
-                    refr = col * 1.08 + 0.02;   // Low quality: no refraction lookup
-                } else {
-                    vec2 ruv = clamp(cuv - duv * 5.0 + vec2(0.0, 0.04), 0.0, 1.0);
-                    vec3 rrd = viewDir(vec2(ruv.x, 1.0 - ruv.y), aspect, tanHalf, pitch);
-                    refr = background(ruv, rrd, false);
-                }
-                float rim = smoothstep(0.6, 1.0, r2);
-                vec3 dc = refr * (1.0 + 0.12 * (1.0 - r2)) * (1.0 - rim * 0.22);
-                float spec = smoothstep(0.32, 0.0, length(d - vec2(-0.32, 0.38)));
-                float caustic = smoothstep(0.45, 0.0, length(d - vec2(0.1, -0.55))) * 0.25;
-                dc += (spec * 0.55 + caustic) * vec3(1.0, 1.0, 1.02);
-                float a = (1.0 - smoothstep(0.8, 1.0, r2)) * on;
-                col = mix(col, dc, a * 0.9);
+        float trl;
+        vec4 d = glassDrops(vec2(suv.x * aspect, suv.y), time, drops, 1.0 / res.y, trl);
+        if (d.z > 0.001) {
+            vec3 lt = dropLight(d, 0.3);
+            vec3 refr;
+            if (lowq > 0.5) {
+                // Low quality: no second look-up, fake it with a brightened, tinted copy
+                refr = col * 1.07 + vec3(0.012, 0.016, 0.022);
+            } else {
+                // a drop shows a flipped, shifted bit of the scene from around it
+                vec2 rs = clamp(suv + vec2(d.x / aspect, d.y) * 0.03 * (0.6 + d.w), 0.0, 1.0);
+                refr = background(vec2(rs.x, 1.0 - rs.y), viewDir(rs, aspect, tanHalf, pitch), false);
             }
+            vec3 dc = refr * (0.96 + 0.12 * d.w) * (1.0 - 0.6 * lt.z);
+            dc += vec3(1.0, 1.0, 1.03) * lt.x * 0.9 + (refr + 0.25) * lt.y * 0.28;
+            col = mix(col, dc, d.z * 0.95);
         }
     }
 

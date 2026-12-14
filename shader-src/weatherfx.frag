@@ -53,27 +53,15 @@ void main() {
         float f = fog * (0.5 + 0.5 * (1.0 - uv.y)) * (0.8 + 0.25 * n);
         o = over(o, fogColor, clamp(f, 0.0, 0.88));
     }
+    // water on the glass: metaball drops (shaded only; the wallpaper underneath isn't ours to bend)
     if (drops > 0.0) {
-        vec2 gp = p * 9.0;
-        vec2 id = floor(gp);
-        vec2 f = fract(gp);
-        float h = hash12(id + 11.0);
-        float life = fract(time * (0.015 + 0.02 * h) + h * 13.0);
-        float on = smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.75, 0.95, life));
-        if (h < drops * 0.45 && on > 0.0) {
-            vec2 c = 0.25 + hash22(id + 2.0) * 0.5;
-            float r = mix(0.05, 0.13, fract(h * 7.0)) * (0.6 + 0.4 * on);
-            vec2 d = (f - c) / r;
-            float r2 = dot(d, d);
-            if (r2 < 1.0) {
-                float body = (1.0 - smoothstep(0.8, 1.0, r2)) * on;
-                float rim = smoothstep(0.5, 1.0, r2);
-                float spec = smoothstep(0.32, 0.0, length(d - vec2(-0.32, 0.38)));
-                float low = smoothstep(0.45, 0.0, length(d - vec2(0.1, -0.55)));
-                o = over(o, vec3(0.0), body * rim * 0.28);              // darker edge
-                o = over(o, vec3(0.85, 0.9, 1.0), body * (0.06 + low * 0.18)); // light caught inside
-                o = over(o, vec3(1.0), body * spec * 0.6);               // highlight
-            }
+        float trl;
+        vec4 d = glassDrops(p, time, drops, 1.0 / res.y, trl);
+        if (d.z > 0.001) {
+            vec3 lt = dropLight(d, 0.3);
+            o = over(o, vec3(0.0), d.z * (0.06 + lt.z * 0.5));                 // dark refracting edge
+            o = over(o, vec3(0.86, 0.91, 1.0), d.z * (0.05 + 0.06 * d.w + lt.y * 0.35));
+            o = over(o, vec3(1.0), d.z * lt.x * 0.9);                          // highlight
         }
     }
     if (rain > 0.0) {

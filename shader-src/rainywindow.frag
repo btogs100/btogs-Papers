@@ -61,71 +61,12 @@ vec3 city(vec2 uv, float blur) {
     return col;
 }
 
-// returns xy = refraction offset (drop normal), z = drop mask, w = trail (clears fog)
-vec4 drops(vec2 uv, float t) {
-    vec2 p = vec2(uv.x * aspect, uv.y);
-    vec4 res4 = vec4(0.0);
-    // sliding drops, one per column
-    float cols = 16.0;
-    float cx = floor(p.x * cols / aspect * aspect);
-    float colW = 1.0 / cols;
-    float k = floor(p.x / colW);
-    float h = hash12(vec2(k, 3.7));
-    if (h < amount * 0.95) {
-        float period = 4.0 + 6.0 * fract(h * 9.1);
-        float ph = fract(t / period + h * 5.0);
-        float move = ph + 0.035 * sin(ph * 37.0 + h * 10.0);
-        float dy = 1.15 - 1.3 * move;
-        float dx = (k + 0.5) * colW + colW * 0.22 * sin(ph * 9.0 + h * 6.0);
-        float r = 0.010 + 0.008 * fract(h * 3.3);
-        vec2 dv = (p - vec2(dx, dy)) / vec2(r, r * 1.25);
-        float d2 = dot(dv, dv);
-        if (d2 < 1.0) {
-            res4.xy = dv * r * 1.2;
-            res4.z = 1.0 - smoothstep(0.75, 1.0, d2);
-        }
-        // trail above the drop: clears the fog and leaves small droplets
-        float above = p.y - dy;
-        if (above > 0.0 && above < 0.4) {
-            float tx = abs(p.x - dx) / (r * 0.9);
-            float trail = (1.0 - smoothstep(0.5, 1.0, tx)) * (1.0 - above / 0.4);
-            res4.w = max(res4.w, trail);
-            float seg = fract(above * 34.0);
-            vec2 tv = vec2((p.x - dx) / (r * 0.38), (seg - 0.5) / 0.32);
-            float td = dot(tv, tv);
-            if (td < 1.0 && trail > 0.15 && res4.z == 0.0 && hash12(vec2(k, floor(above * 34.0))) < 0.45) {
-                res4.xy = tv * r * 0.35;
-                res4.z = (1.0 - smoothstep(0.6, 1.0, td)) * trail;
-            }
-        }
-    }
-    // small static droplets that bead up and fade
-    if (res4.z == 0.0) {
-        vec2 g = p * vec2(38.0, 30.0);
-        vec2 id = floor(g);
-        vec2 f = fract(g) - 0.5;
-        float hh = hash12(id + 21.0);
-        float life = fract(t * (0.03 + 0.04 * hh) + hh * 7.0);
-        float on = smoothstep(0.0, 0.1, life) * (1.0 - smoothstep(0.7, 1.0, life));
-        if (hh < 0.16 * amount + 0.04) {
-            vec2 o = (hash22(id) - 0.5) * 0.5;
-            float r = (0.12 + 0.22 * fract(hh * 5.0)) * on;
-            vec2 dv = (f - o) / max(r, 1e-3);
-            float d2 = dot(dv, dv);
-            if (d2 < 1.0 && r > 0.01) {
-                res4.xy = dv * r / 38.0;
-                res4.z = 1.0 - smoothstep(0.65, 1.0, d2);
-            }
-        }
-    }
-    return res4;
-}
-
 void main() {
     vec2 uv = vec2(qt_TexCoord0.x, 1.0 - qt_TexCoord0.y);
     float t = time;
-    vec4 dr = drops(uv, t);
-    float fog = clamp(detail, 0.0, 1.0) * (1.0 - dr.w * 0.85);
+    float trl;
+    vec4 dr = glassDrops(vec2(uv.x * aspect, uv.y), t, clamp(amount * 1.15, 0.0, 1.0), 1.0 / res.y, trl);
+    float fog = clamp(detail, 0.0, 1.0) * (1.0 - trl * 0.85);
     // fogged glass: blurry, slightly milky
     vec3 blurry = city(uv, 1.0);
     vec3 col = blurry;
@@ -134,15 +75,14 @@ void main() {
         col = mix(clear, blurry, fog);
     }
     col = mix(col, col * 0.85 + vec3(0.025, 0.028, 0.035), fog * 0.6);
-    // drops act as tiny lenses: sharp, inverted view
-    if (dr.z > 0.0) {
-        vec2 ruv = uv - vec2(dr.x / aspect, dr.y) * 5.0;
-        vec3 lens = city(ruv, 0.3) * 1.25 + vec3(0.02, 0.022, 0.028);
-        vec2 n = dr.xy / max(length(dr.xy), 1e-5);
-        float rim = smoothstep(0.004, 0.018, length(dr.xy));
-        lens *= 1.0 - 0.25 * rim * max(0.0, -n.y);
-        lens += vec3(0.9, 0.93, 1.0) * 0.22 * pow(max(0.0, dot(n, normalize(vec2(-0.4, 0.9)))), 3.0) * rim;
-        col = mix(col, lens, dr.z * 0.92);
+    // drops act as tiny lenses: a sharp, flipped view of the lights
+    if (dr.z > 0.001) {
+        vec3 lt = dropLight(dr, 0.3);
+        vec2 ruv = uv + vec2(dr.x / aspect, dr.y) * 0.03 * (0.6 + dr.w);
+        vec3 lens = city(ruv, 0.3) * 1.2 + vec3(0.02, 0.022, 0.028);
+        lens *= 1.0 - 0.6 * lt.z;
+        lens += vec3(0.9, 0.93, 1.0) * lt.x * 0.8 + lens * lt.y * 0.35;
+        col = mix(col, lens, dr.z * 0.94);
     }
     col = 1.0 - exp(-col * 1.5);
     col = pow(col, vec3(1.0 / 1.3));

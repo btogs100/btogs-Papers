@@ -37,3 +37,118 @@ float vnoise3(vec3 x) {
                mix(mix(hash13(i + vec3(0,0,1)), hash13(i + vec3(1,0,1)), f.x),
                    mix(hash13(i + vec3(0,1,1)), hash13(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
+
+// ---------------------------------------------------------------------------------
+// Water on glass, as metaballs. Every drop is a soft "field" built from a few uneven
+// blobs; where fields add up past a threshold there is water. So drops are never
+// perfect circles, neighbours melt together when they touch, and running drops
+// swallow the small beads in their way and leave a trail of new ones.
+// p: (x * aspect, y) with y pointing up. px: one screen pixel in p units.
+// Returns xy = slope of the water surface (for refraction and lighting),
+//         z  = coverage (antialiased), w = thickness 0..1.  trail: wiped path behind runners.
+// G: field gradient (for antialiasing). N: gradient times blob size, so the drop's
+// shape (and its edge angle) is the same for big and small drops, like real water.
+vec2 dropN;
+float dropBall(vec2 d, float R, inout vec2 G) {
+    float x = dot(d, d) / (R * R);
+    if (x >= 1.0) return 0.0;
+    float a = 1.0 - x;
+    vec2 g = -6.0 * a * a * d / (R * R);
+    G += g;
+    dropN += g * R;
+    return a * a * a;
+}
+
+vec4 glassDrops(vec2 p, float t, float amount, float px, out float trail) {
+    float F = 0.0;
+    vec2 G = vec2(0.0);
+    dropN = vec2(0.0);
+    trail = 0.0;
+
+    // beads that form, sag a little, and evaporate. Jittered grid; a drop never reaches
+    // further than ~0.62 cells from its centre, so only the 2x2 nearest cells can touch p.
+    const float S = 11.0;
+    vec2 gp = p * S;
+    vec2 base = floor(gp - 0.5);
+    for (int j = 0; j <= 1; j++) {
+        for (int i = 0; i <= 1; i++) {
+            vec2 id = base + vec2(float(i), float(j));
+            float h = hash12(id + 11.0);
+            if (h > amount * 0.6 + 0.04) continue;
+            vec2 c = (id + 0.2 + 0.6 * hash22(id + 2.0)) / S;
+            vec2 pc = p - c;
+            // nothing of this drop (even its biggest lobes) can reach this pixel: skip the rest
+            if (dot(pc, pc) > 0.42 / (S * S)) continue;
+            float life = fract(t * (0.010 + 0.016 * fract(h * 31.0)) + h * 13.0);
+            float grow = smoothstep(0.0, 0.3, life) * (1.0 - smoothstep(0.82, 1.0, life));
+            if (grow <= 0.0) continue;
+            float sz = fract(h * 7.31);
+            float R = (0.2 + 0.45 * sz * sz * sz) / S * sqrt(grow);
+            vec2 j2 = hash22(id + 5.0) - 0.5;
+            F += dropBall(pc, R, G);
+            // second, smaller lobe: uneven outline, weighted downward (gravity)
+            F += 0.8 * dropBall(p - c - vec2(j2.x * 0.7, -abs(j2.y) * 0.6 - 0.15) * R, R * (0.55 + 0.25 * fract(h * 3.7)), G) ;
+            // occasional tiny satellite droplet
+            if (fract(h * 17.0) < 0.35)
+                F += dropBall(p - c - vec2(j2.y, j2.x) * R * 1.3, R * 0.3, G);
+        }
+    }
+
+    // runners: big drops that stop and go down the glass, leaving beads behind
+    const float C = 5.0;
+    // each runner stays inside its own lane (wobble + size < half a lane), so one lane per pixel
+    {
+        float k = floor(p.x * C);
+        float h = hash12(vec2(k, 3.7));
+        if (h < amount * 0.7) {
+        float period = 6.0 + 8.0 * fract(h * 9.1);
+        float cyc = t / period + h * 5.0;
+        float ph = fract(cyc);
+        float m = ph + 0.035 * sin(ph * 29.0 + h * 10.0);       // stop-and-go
+        float y = 1.15 - 1.35 * m;
+        float wob = 0.16 / C;
+        float x = (k + 0.5) / C + wob * sin(m * 6.0 + h * 6.0) + 0.3 * wob * sin(m * 23.0 + h);
+        float R = 0.026 + 0.016 * fract(h * 3.3);
+        if (abs(p.y - y) < R * 1.6) {
+            F += dropBall(p - vec2(x, y), R, G);
+            F += 0.9 * dropBall(p - vec2(x, y - R * 0.45), R * 0.82, G);   // heavier bottom: teardrop
+        }
+        float above = p.y - y;
+        if (above > 0.0 && above < 0.55) {
+            float my = (1.15 - p.y) / 1.35;                       // where the runner was at this height
+            float tx = (k + 0.5) / C + wob * sin(my * 6.0 + h * 6.0) + 0.3 * wob * sin(my * 23.0 + h);
+            float fade = 1.0 - above / 0.55;
+            trail = max(trail, (1.0 - smoothstep(0.6, 1.0, abs(p.x - tx) / (R * 0.9))) * fade);
+            float stepY = 0.024;
+            float n = floor(above / stepY + 0.5);
+            float bh = hash12(vec2(k * 7.0 + floor(cyc), n));
+            if (n > 0.5 && bh < 0.5) {
+                float by = y + n * stepY;
+                float bmy = (1.15 - by) / 1.35;
+                float bx = (k + 0.5) / C + wob * sin(bmy * 6.0 + h * 6.0) + 0.3 * wob * sin(bmy * 23.0 + h);
+                float br = R * (0.22 + 0.25 * fract(bh * 9.0)) * (0.4 + 0.6 * (1.0 - (by - y) / 0.55));
+                F += dropBall(p - vec2(bx + (bh - 0.25) * R * 0.5, by), br, G);
+            }
+        }
+        }
+    }
+
+    const float T = 0.32;
+    float aa = length(G) * px + 1e-4;
+    float cover = smoothstep(T - aa, T + aa, F);
+    return vec4(dropN, cover, clamp((F - T) / 0.8, 0.0, 1.0));
+}
+
+// Light a drop: n from the field slope. Returns (highlight, caustic, rim) for the caller to mix.
+vec3 dropLight(vec4 d, float slopeScale) {
+    // water sits on glass as a dome (flat top, steep edge): height ~ sqrt(field - threshold)
+    float e = max(d.w * 0.8, 0.015);
+    vec2 slope = d.xy * slopeScale * 0.5 / sqrt(e);
+    vec3 n = normalize(vec3(-slope, 1.0));
+    float rim = smoothstep(0.25, 0.85, 1.0 - n.z);            // steep edge = dark (light bends away)
+    vec3 L = normalize(vec3(-0.45, 0.6, 0.65));              // light from the upper left
+    float spec = pow(max(dot(n, normalize(L + vec3(0.0, 0.0, 1.0))), 0.0), 120.0);
+    // light focused into a thin bright crescent along the lower edge
+    float caustic = smoothstep(0.1, 0.5, -n.y) * smoothstep(0.15, 0.6, 1.0 - n.z) * (1.0 - smoothstep(0.85, 1.0, 1.0 - n.z));
+    return vec3(spec, caustic, rim);
+}
