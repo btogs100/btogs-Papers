@@ -396,7 +396,7 @@ Item {
             Canvas {
                 id: cap
                 visible: caps.snowEnabled && cell.capDepth > 0.01
-                opacity: Math.min(1, cell.capDepth / 0.15)   // thin snow fades out instead of looking like a line
+                opacity: Math.min(1, cell.capDepth / 0.06)   // the first dusting fades in
                 width: cell.width * 1.12
                 height: cell.width * 0.65
                 x: -cell.width * 0.06
@@ -406,7 +406,7 @@ Item {
                 onWidthChanged: requestPaint()
                 renderStrategy: Canvas.Immediate
                 onPaint: caps.paintSnow(getContext("2d"), width, height, height * 0.75,
-                                        cell.width * 0.34 * Math.max(0.15, d), cell.seed + 1, cell.width * 0.04)
+                                        cell.width * (0.1 + 0.3 * d), cell.seed + 1, cell.width * 0.04)
             }
 
             // the icon was dragged away: its snow tumbles off where it used to be
@@ -567,7 +567,7 @@ Item {
         delegate: Canvas {
             required property var modelData
             required property int index
-            readonly property real pile: Math.max(4, Math.min(16, caps.height * 0.014)) * Math.max(0.2, caps.depth)
+            readonly property real pile: Math.max(4, Math.min(16, caps.height * 0.014)) * (0.3 + 0.7 * caps.depth)
             x: modelData.x - 4
             width: modelData.w + 8
             height: 40

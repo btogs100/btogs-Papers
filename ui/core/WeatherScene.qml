@@ -160,12 +160,22 @@ Item {
     // Driven by WallpaperHost's single shared frame clock (one timer for everything,
     // so separate animations never add up to extra redraws).
     readonly property int wantFps: ready && visible ? fps : 0
+
+    // water running down the glass (simulated)
+    GlassWater {
+        id: glass
+        objectName: "glass"
+        rain: scene.glassDrops ? Math.min(1, scene.rainAmt * 1.3) : 0
+        quality: scene.quality
+        viewW: scene.width; viewH: scene.height
+    }
     // Qt draws one extra frame after any cached texture updates. The expensive composite is
     // therefore rendered into a cache once per tick, so that extra frame is just a cheap copy.
     function redraw() { compositeView.scheduleUpdate(); }
     readonly property real frameScale: quality === 0 ? 0.75 : 1.0
     function advance(dt) {
         time = (time + dt) % 7200;  // keep shader math precise on long uptimes
+        glass.advance(dt);
         redraw();
         var lim = widthScale - 1;
         panA = Math.min(lim, panA + dt * panSpeed);
@@ -288,7 +298,10 @@ Item {
         property real snow: scene.snowAmt
         property real fog: scene.fogAmt
         property real flash: scene.flash
-        property real drops: scene.glassDrops ? Math.min(1, scene.rainAmt * 1.3) : 0
+        property real drops: glass.busy ? 1 : 0
+        property variant water: glass.field
+        property point wsize: Qt.point(glass.simW, glass.simH)
+        property real wk: glass.simW / Math.max(1, width)
         property real stars: scene.starAmt
         property real wind: scene.windAmt
         property real cloudCover: scene.look.cover

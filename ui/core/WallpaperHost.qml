@@ -60,6 +60,7 @@ Item {
         paused: host.paused
         maxFps: host.maxFps
         frameScale: host.cfg.perf.quality === 0 ? 0.75 : 1.0
+        quality: host.cfg.perf.quality
     }
     Binding {
         target: sceneLoader.item; property: "scrim"; value: host.cfg.clock.show ? 1.0 : 0.0
@@ -122,7 +123,7 @@ Item {
         interval: 5000; repeat: true; running: !host.paused
         onTriggered: {
             var snowing = host.snowNow > 0.05;
-            var rate = host.fixedWeather ? 1 / 60 : 1 / 1200;
+            var rate = host.fixedWeather ? 1 / 25 : 1 / 400;   // preview: ~40 s to full; real snowfall: ~30 min
             if (snowing && host.cold) host.snowDepth = Math.min(1, host.snowDepth + 5 * rate * (0.4 + host.snowNow));
             else host.snowDepth = Math.max(0, host.snowDepth - (host.cold && !host.fixedWeather ? 5 / 3600 : 5 / 600));
         }

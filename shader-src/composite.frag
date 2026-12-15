@@ -34,11 +34,14 @@ layout(std140, binding = 0) uniform buf {
     float lowq;
     float scrim;
     float clockY;
+    vec2 wsize;
+    float wk;
 };
 layout(binding = 1) uniform sampler2D skyA;
 layout(binding = 2) uniform sampler2D skyB;
 layout(binding = 3) uniform sampler2D cloudA;
 layout(binding = 4) uniform sampler2D cloudB;
+layout(binding = 5) uniform sampler2D water;
 
 //#include common
 
@@ -156,8 +159,7 @@ void main() {
 
     // water on the glass: metaball drops that act as tiny lenses
     if (drops > 0.0) {
-        float trl;
-        vec4 d = glassDrops(vec2(suv.x * aspect, suv.y), time, drops, 1.0 / res.y, trl);
+        vec4 d = waterAt(water, uv, wsize, wk);
         if (d.z > 0.001) {
             vec3 lt = dropLight(d, 0.3);
             vec3 refr;

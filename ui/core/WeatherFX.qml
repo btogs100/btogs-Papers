@@ -10,6 +10,7 @@ Item {
     property bool paused: false
     property int maxFps: 24
     property bool preview: false
+    property int quality: 0
     property real frameScale: 1.0      // 0.75 on Low quality (set by the host)        // force effects even without network (thumbnails/tests)
 
     function opt(k, d) { return settings && settings[k] !== undefined ? settings[k] : d; }
@@ -35,8 +36,17 @@ Item {
     Behavior on dimAmt { NumberAnimation { duration: 5000 } }
 
     readonly property bool moving: rainAmt > 0.01 || snowAmt > 0.01 || storm
-    readonly property bool anything: moving || fogAmt > 0.01 || dimAmt > 0.01
-    readonly property int fps: moving ? Math.min(maxFps, 24) : (fogAmt > 0.01 ? 8 : 1)
+    readonly property bool anything: moving || fogAmt > 0.01 || dimAmt > 0.01 || glass.busy
+    readonly property int fps: moving ? Math.min(maxFps, 24) : glass.busy ? Math.min(maxFps, 12) : (fogAmt > 0.01 ? 8 : 1)
+
+    // water running down the glass (simulated)
+    GlassWater {
+        id: glass
+        objectName: "glass"
+        rain: fx.opt("glass", true) ? Math.min(1, fx.rainAmt * 1.3) : 0
+        quality: fx.quality
+        viewW: fx.width; viewH: fx.height
+    }
 
     property real time: 0
     property real flash: 0
@@ -44,7 +54,7 @@ Item {
 
     // driven by WallpaperHost's shared frame clock
     readonly property int wantFps: visible && anything ? fps : 0
-    function advance(dt) { time = (time + dt) % 3600; view.scheduleUpdate(); }
+    function advance(dt) { time = (time + dt) % 3600; glass.advance(dt); view.scheduleUpdate(); }
     onAnythingChanged: if (anything) view.scheduleUpdate()
     Timer {
         interval: 5000; repeat: true
@@ -86,7 +96,10 @@ Item {
         property real snow: fx.snowAmt
         property real fog: fx.fogAmt
         property real flash: fx.flash
-        property real drops: fx.opt("glass", true) ? Math.min(1, fx.rainAmt * 1.3) : 0
+        property real drops: glass.busy ? 1 : 0
+        property variant water: glass.field
+        property point wsize: Qt.point(glass.simW, glass.simH)
+        property real wk: glass.simW / Math.max(1, width)
         property real dim: fx.dimAmt
         property real wind: fx.windAmt
         property vector3d fogColor: Qt.vector3d(0.12 + 0.62 * fx.dayness, 0.13 + 0.63 * fx.dayness, 0.17 + 0.62 * fx.dayness)

@@ -152,3 +152,41 @@ vec3 dropLight(vec4 d, float slopeScale) {
     float caustic = smoothstep(0.1, 0.5, -n.y) * smoothstep(0.15, 0.6, 1.0 - n.z) * (1.0 - smoothstep(0.85, 1.0, 1.0 - n.z));
     return vec3(spec, caustic, rim);
 }
+
+// ---------------------------------------------------------------------------------
+// Simulated water (GlassWater.qml paints every drop as a soft blob into a small texture;
+// where blobs add up past a threshold there is water). Smooth B-spline filtering keeps
+// the outline and the lighting free of blocky texels when the texture is scaled up.
+float bsplineA(sampler2D t, vec2 uv, vec2 ts) {
+    vec2 p = uv * ts - 0.5;
+    vec2 f = fract(p);
+    p -= f;
+    vec4 nx = vec4(1.0, 2.0, 3.0, 4.0) - f.x;
+    vec4 sx = nx * nx * nx;
+    vec4 wx = vec4(sx.x, sx.y - 4.0 * sx.x, sx.z - 4.0 * sx.y + 6.0 * sx.x, 0.0);
+    wx.w = 6.0 - wx.x - wx.y - wx.z;
+    vec4 ny = vec4(1.0, 2.0, 3.0, 4.0) - f.y;
+    vec4 sy = ny * ny * ny;
+    vec4 wy = vec4(sy.x, sy.y - 4.0 * sy.x, sy.z - 4.0 * sy.y + 6.0 * sy.x, 0.0);
+    wy.w = 6.0 - wy.x - wy.y - wy.z;
+    wx /= 6.0; wy /= 6.0;
+    vec4 c = p.xxyy + vec2(-0.5, 1.5).xyxy;
+    vec4 s = vec4(wx.xz + wx.yw, wy.xz + wy.yw);
+    vec4 o = (c + vec4(wx.yw, wy.yw) / s) / ts.xxyy;
+    float s0 = texture(t, o.xz).a, s1 = texture(t, o.yz).a, s2 = texture(t, o.xw).a, s3 = texture(t, o.yw).a;
+    float ax = s.x / (s.x + s.y), ay = s.z / (s.z + s.w);
+    return mix(mix(s3, s2, ax), mix(s1, s0, ax), ay);
+}
+// uv: texture coordinates (y down). ts: texture size. k: texels per screen pixel.
+// Returns xy = slope of the water (y up, for dropLight), z = coverage, w = thickness.
+vec4 waterAt(sampler2D w, vec2 uv, vec2 ts, float k) {
+    if (texture(w, uv).a < 0.1) return vec4(0.0);
+    vec2 e = 1.0 / ts;
+    float f = bsplineA(w, uv, ts);
+    float fx = bsplineA(w, uv + vec2(e.x, 0.0), ts) - bsplineA(w, uv - vec2(e.x, 0.0), ts);
+    float fy = bsplineA(w, uv + vec2(0.0, e.y), ts) - bsplineA(w, uv - vec2(0.0, e.y), ts);
+    const float T = 0.3;
+    vec2 g = vec2(fx, -fy) * 0.5;                  // field change per texel
+    float aa = length(g) * k + 0.004;              // about one screen pixel of soft edge
+    return vec4(g * 9.0, smoothstep(T - aa, T + aa, f), clamp((f - T) / 0.6, 0.0, 1.0));
+}

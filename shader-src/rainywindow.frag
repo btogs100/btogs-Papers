@@ -5,7 +5,10 @@ layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix; float qt_Opacity;
     float time; float aspect; vec2 res; float palette; float amount; float detail; float scrim; float clockY;
+    vec2 wsize;
+    float wk;
 };
+layout(binding = 1) uniform sampler2D water;
 //#include common
 
 vec3 lightColor(float h) {
@@ -64,9 +67,10 @@ vec3 city(vec2 uv, float blur) {
 void main() {
     vec2 uv = vec2(qt_TexCoord0.x, 1.0 - qt_TexCoord0.y);
     float t = time;
-    float trl;
-    vec4 dr = glassDrops(vec2(uv.x * aspect, uv.y), t, clamp(amount * 1.15, 0.0, 1.0), 1.0 / res.y, trl);
-    float fog = clamp(detail, 0.0, 1.0) * (1.0 - trl * 0.85);
+    vec4 dr = waterAt(water, qt_TexCoord0, wsize, wk);
+    // water wipes the fog off the glass around itself
+    float wet = smoothstep(0.04, 0.3, texture(water, qt_TexCoord0).a);
+    float fog = clamp(detail, 0.0, 1.0) * (1.0 - wet * 0.85);
     // fogged glass: blurry, slightly milky
     vec3 blurry = city(uv, 1.0);
     vec3 col = blurry;

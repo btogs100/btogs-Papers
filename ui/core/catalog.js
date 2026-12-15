@@ -53,7 +53,7 @@ var BUILTIN = [
         ]
     },
     {
-        id: "rainywindow", name: "Rainy Window", kind: "Live", qml: "ShaderScene.qml", shader: "rainywindow", thumb: "rainywindow.png",
+        id: "rainywindow", name: "Rainy Window", kind: "Live", qml: "ShaderScene.qml", shader: "rainywindow", thumb: "rainywindow.png", water: true,
         desc: "City lights through a rain-covered window at night.", fps: 20, scales: [0.5, 0.75, 1.0],
         settings: [
             { key: "palette", label: "Lights", type: "choice", def: 0, options: ["Warm city", "Neon", "Cool blue"] },

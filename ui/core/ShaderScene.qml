@@ -21,7 +21,25 @@ Item {
 
     // driven by WallpaperHost's shared frame clock
     readonly property int wantFps: visible && entry !== null ? fps : 0
-    function advance(dt) { time = (time + Math.min(0.25, dt) * opt("speed", 1.0)) % 3600; view.scheduleUpdate(); }
+    function advance(dt) {
+        var d = Math.min(0.25, dt) * opt("speed", 1.0);
+        time = (time + d) % 3600;
+        if (glass) glass.advance(d);
+        view.scheduleUpdate();
+    }
+    // wallpapers with water on the glass (Rainy Window) get the drop simulation
+    readonly property bool hasWater: entry !== null && entry.water === true
+    property Item glass: waterLoader.item
+    Loader {
+        id: waterLoader
+        active: sc.hasWater
+        sourceComponent: GlassWater {
+            objectName: "glass"
+            rain: Math.min(1, sc.opt("amount", 0.7) * 1.1)
+            quality: sc.quality
+            viewW: sc.width; viewH: sc.height
+        }
+    }
     onSettingsChanged: view.scheduleUpdate()
     onRenderScaleChanged: view.scheduleUpdate()
     Component.onCompleted: view.scheduleUpdate()
@@ -38,6 +56,9 @@ Item {
         property real detail: sc.opt("detail", 0.5)
         property real scrim: sc.scrim
         property real clockY: 0.5 + sc.clockOffsetY
+        property variant water: sc.glass ? sc.glass.field : null
+        property point wsize: sc.glass ? Qt.point(sc.glass.simW, sc.glass.simH) : Qt.point(1, 1)
+        property real wk: sc.glass ? sc.glass.simW / Math.max(1, width) : 1
         fragmentShader: sc.entry && sc.entry.shader ? Qt.resolvedUrl("../../shaders/" + sc.entry.shader + ".frag.qsb") : ""
     }
     ShaderEffectSource {

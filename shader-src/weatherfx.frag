@@ -8,7 +8,10 @@ layout(std140, binding = 0) uniform buf {
     float time; float aspect; vec2 res;
     float rain; float snow; float fog; float flash; float drops; float dim; float wind;
     vec3 fogColor;
+    vec2 wsize;
+    float wk;
 };
+layout(binding = 1) uniform sampler2D water;
 //#include common
 
 float rainLayer(vec2 p, float scale, float speed, float len, float width, float seed, float amount) {
@@ -55,8 +58,7 @@ void main() {
     }
     // water on the glass: metaball drops (shaded only; the wallpaper underneath isn't ours to bend)
     if (drops > 0.0) {
-        float trl;
-        vec4 d = glassDrops(p, time, drops, 1.0 / res.y, trl);
+        vec4 d = waterAt(water, qt_TexCoord0, wsize, wk);
         if (d.z > 0.001) {
             vec3 lt = dropLight(d, 0.3);
             o = over(o, vec3(0.0), d.z * (0.06 + lt.z * 0.5));                 // dark refracting edge
