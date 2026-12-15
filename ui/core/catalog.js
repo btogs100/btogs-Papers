@@ -126,6 +126,7 @@ var PHYSICS = [
     { key: "snowIcons", label: "Snow piles up on desktop icons", type: "bool", def: true },
     { key: "rainIcons", label: "Rain bounces and drips off desktop icons", type: "bool", def: true },
     { key: "capOffset", label: "Snow height on icons", type: "slider", def: 0.12, from: 0, to: 0.4, step: 0.01 },
+    { key: "snowPhysics", label: "Snow falls off (clumps, and when you move an icon)", type: "bool", def: true },
     { key: "snowTaskbar", label: "Snow piles up on the taskbar (KDE)", type: "bool", def: true },
     { key: "taskbarLift", label: "Taskbar snow position", type: "slider", def: -3, from: -12, to: 24, step: 1, unit: "px", when: { key: "snowTaskbar", is: [true] } }
 ];

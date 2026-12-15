@@ -141,6 +141,7 @@ Item {
         splashEnabled: host.cfg.physics.rainIcons
         capOffset: host.cfg.physics.capOffset
         taskbarEnabled: host.cfg.physics.snowTaskbar
+        physicsEnabled: host.cfg.physics.snowPhysics
         taskbarLift: host.cfg.physics.taskbarLift
     }
 

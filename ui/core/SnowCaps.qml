@@ -18,6 +18,11 @@ Item {
     property bool raining: false
     property real time: 0
     property bool paused: false
+    property bool physicsEnabled: true  // clumps fall off deep snow; moving an icon shakes its snow off
+
+    // remembered per icon (by file name): where it was, and when its snow was shaken off
+    property var iconState: ({})
+    property bool firstScan: true
 
     property var rects: []
     property var ledges: []             // [{x, y, w}] top edges of panels, in this item's coordinates
@@ -28,7 +33,7 @@ Item {
     readonly property bool active: ((snowEnabled || taskbarEnabled) && depth > 0.01) || ((dripsEnabled || splashEnabled) && raining) || showOutlines
 
     Timer {
-        interval: 2500; repeat: true; triggeredOnStart: true
+        interval: 700; repeat: true; triggeredOnStart: true
         running: caps.active && !caps.paused && caps.visible
         onTriggered: caps.scan()
     }
@@ -116,7 +121,7 @@ Item {
             containment = findContainment();
             lastFullScan = t;
         }
-        var list = [];
+        var list = [], newState = {};
         for (var k = 0; k < grids.length && list.length < 40; k++) {
             var grid = grids[k];
             if (!grid || !grid.visible || !grid.contentItem) continue;
@@ -133,10 +138,27 @@ Item {
                 var side = Math.min(r.width, r.height);
                 var x = r.x + (r.width - side) / 2;
                 if (x + side < 0 || r.y + side < 0 || x > width || r.y > height) continue;
-                list.push({ x: Math.round(x), y: Math.round(r.y), w: Math.round(side), h: Math.round(side) });
+                var e = { x: Math.round(x), y: Math.round(r.y), w: Math.round(side), h: Math.round(side), shedAt: -1, ox: 0, oy: 0 };
+                // Plasma 6 delegates carry the file name, so an icon is recognised after it's moved
+                var key = k + ":" + (d.display !== undefined && String(d.display) !== "" ? String(d.display) : "#" + i);
+                var prev = caps.iconState[key];
+                if (prev) {
+                    e.shedAt = prev.shedAt; e.ox = prev.ox; e.oy = prev.oy;
+                    if (Math.abs(prev.x - e.x) + Math.abs(prev.y - e.y) > 6 && caps.depth > 0.05) {
+                        // dragged somewhere else: its snow falls off where it was, and regrows here
+                        e.shedAt = caps.time; e.ox = prev.x; e.oy = prev.y;
+                    }
+                } else if (!caps.firstScan && caps.depth > 0.05) {
+                    e.shedAt = caps.time; e.ox = e.x; e.oy = e.y;      // a new icon starts bare
+                    e.fresh = true;
+                }
+                newState[key] = e;
+                list.push(e);
                 if (list.length >= 40) break;   // safety cap: effects for at most 40 icons
             }
         }
+        caps.iconState = newState;
+        caps.firstScan = false;
         if (JSON.stringify(list) !== JSON.stringify(rects)) rects = list;
         var l = computeLedges();
         if (JSON.stringify(l) !== JSON.stringify(ledges)) ledges = l;
@@ -145,7 +167,102 @@ Item {
     // forget everything and look for icons and panels again
     function refresh() {
         grids = []; rects = []; ledges = []; containment = null; lastFullScan = 0;
+        iconState = ({}); firstScan = true;
         scan();
+    }
+
+    // The first surface below a point (caps coordinates): the top of an icon (or its snow),
+    // the snow on the taskbar, or the bottom of the screen.
+    function landingY(gx, gy) {
+        var best = caps.height - 2;
+        for (var i = 0; i < rects.length; i++) {
+            var r = rects[i];
+            var top = r.y + r.h * capOffset * 0.6;
+            if (gx >= r.x && gx <= r.x + r.w && top > gy + 1 && top < best) best = top;
+        }
+        if (taskbarEnabled)
+            for (var j = 0; j < ledges.length; j++) {
+                var l = ledges[j], ly = l.y - taskbarLift;
+                if (gx >= l.x && gx <= l.x + l.w && ly > gy + 1 && ly < best) best = ly;
+            }
+        return best;
+    }
+    // time to fall from y0 to y1 starting with vertical speed v0 under gravity g
+    function fallTime(y0, y1, v0, g) {
+        var d = Math.max(0, y1 - y0);
+        return (-v0 + Math.sqrt(v0 * v0 + 2 * g * d)) / g;
+    }
+    readonly property real gravity: Math.max(700, height * 1.6)
+
+    // a lump of snow: a few overlapping soft balls, painted once
+    function paintClump(ctx, W, seed) {
+        ctx.reset();
+        function rnd(i) { var v = Math.sin(seed * 71.3 + i * 19.19) * 43758.5453; return v - Math.floor(v); }
+        ctx.beginPath();
+        var n = 4;
+        for (var i = 0; i < n; i++) {
+            var a = i / n * Math.PI * 2 + rnd(i);
+            var rr = W * (0.22 + 0.1 * rnd(i + 9));
+            var cx = W / 2 + Math.cos(a) * W * 0.16, cy = W / 2 + Math.sin(a) * W * 0.14;
+            ctx.moveTo(cx + rr, cy);
+            ctx.arc(cx, cy, rr, 0, Math.PI * 2, false);
+        }
+        var g = ctx.createRadialGradient(W * 0.4, W * 0.35, W * 0.05, W / 2, W / 2, W * 0.5);
+        g.addColorStop(0.0, "#ffffff");
+        g.addColorStop(0.7, "#eef3fa");
+        g.addColorStop(1.0, "#c9d5e8");
+        ctx.fillStyle = g;
+        ctx.shadowColor = "rgba(20,30,50,0.3)";
+        ctx.shadowBlur = Math.max(1, W * 0.12);
+        ctx.fill();
+    }
+
+    // A clump of snow falling under gravity from (sx, sy) at time t0, tumbling, then bursting
+    // into powder where it lands. Everything is worked out from the scene clock: no timers.
+    component Clump: Item {
+        id: cl
+        property real t0: 0
+        property real sx: 0
+        property real sy: 0
+        property real vx: 0
+        property real vy: 0
+        property real size: 8
+        property real spin: 1
+        property real seed: 0
+        property real gx: 0               // where this clump's coordinates start, in caps coordinates
+        property real gy: 0
+        readonly property real landY: caps.landingY(gx + sx, gy + sy) - gy
+        readonly property real tLand: caps.fallTime(sy, landY, vy, caps.gravity)
+        readonly property real t: caps.time - t0
+        readonly property bool flying: t >= 0 && t < tLand
+        readonly property real tt: Math.min(Math.max(t, 0), tLand)
+        readonly property real px: sx + vx * tt
+        readonly property real py: sy + vy * tt + 0.5 * caps.gravity * tt * tt
+        visible: t >= 0 && t < tLand + 0.55
+        Canvas {
+            visible: cl.flying
+            width: cl.size; height: cl.size
+            x: cl.px - width / 2; y: cl.py - height / 2
+            rotation: cl.spin * cl.tt * 260
+            onWidthChanged: requestPaint()
+            onPaint: caps.paintClump(getContext("2d"), width, cl.seed)
+        }
+        // powder puff where it hit
+        Repeater {
+            model: cl.visible && cl.t >= cl.tLand ? 6 : 0
+            delegate: Rectangle {
+                required property int index
+                readonly property real k: Math.max(0, cl.t - cl.tLand) / 0.55
+                readonly property real ang: Math.PI * (1.05 + index / 5 * 0.9)
+                readonly property real dist: cl.size * (0.5 + 1.1 * Math.sqrt(k)) * (0.7 + 0.3 * ((index * 37) % 10) / 10)
+                width: Math.max(2, cl.size * (0.22 + 0.12 * (index % 3))) * (1 + k * 0.6)
+                height: width; radius: width / 2
+                x: cl.px + Math.cos(ang) * dist - width / 2
+                y: cl.landY + Math.sin(ang) * dist * 0.6 + k * k * cl.size * 0.4 - height / 2
+                color: "#f4f8ff"
+                opacity: 0.85 * (1 - k)
+            }
+        }
     }
 
     // A clear water drop: tinted body, dark refracting edge, light caught at the bottom, sharp highlight.
@@ -264,6 +381,10 @@ Item {
             required property int index
             x: modelData.x; y: modelData.y; width: modelData.w; height: modelData.h
             readonly property real seed: ((index * 7919) % 1000) / 1000
+            // snow regrows from nothing after being shaken off (about a minute and a half)
+            readonly property real shedAt: modelData.shedAt
+            readonly property real regrow: shedAt < 0 || caps.time < shedAt ? 1 : Math.min(1, (caps.time - shedAt) / 90)
+            readonly property real capDepth: caps.depth * regrow
 
             Rectangle {
                 visible: caps.showOutlines
@@ -274,18 +395,74 @@ Item {
             // snow cap: soft and low, sitting on the top edge of the icon
             Canvas {
                 id: cap
-                visible: caps.snowEnabled && caps.depth > 0.01
-                opacity: Math.min(1, caps.depth / 0.15)   // thin snow fades out instead of looking like a line
+                visible: caps.snowEnabled && cell.capDepth > 0.01
+                opacity: Math.min(1, cell.capDepth / 0.15)   // thin snow fades out instead of looking like a line
                 width: cell.width * 1.12
                 height: cell.width * 0.65
                 x: -cell.width * 0.06
                 y: cell.height * caps.capOffset - height * 0.75
-                property real d: Math.round(caps.depth * 30) / 30
+                property real d: Math.round(cell.capDepth * 30) / 30
                 onDChanged: requestPaint()
                 onWidthChanged: requestPaint()
                 renderStrategy: Canvas.Immediate
                 onPaint: caps.paintSnow(getContext("2d"), width, height, height * 0.75,
                                         cell.width * 0.34 * Math.max(0.15, d), cell.seed + 1, cell.width * 0.04)
+            }
+
+            // the icon was dragged away: its snow tumbles off where it used to be
+            Loader {
+                active: caps.physicsEnabled && caps.snowEnabled && cell.shedAt >= 0 && !modelData.fresh
+                        && caps.time >= cell.shedAt && caps.time - cell.shedAt < 3
+                sourceComponent: Item {
+                    x: modelData.ox - cell.x; y: modelData.oy - cell.y
+                    width: cell.width; height: cell.height
+                    Repeater {
+                        model: 6
+                        delegate: Clump {
+                            required property int index
+                            readonly property real r1: ((index * 53 + cell.index * 17) % 97) / 97
+                            readonly property real r2: ((index * 29 + cell.index * 41) % 89) / 89
+                            gx: modelData.ox; gy: modelData.oy
+                            t0: cell.shedAt + index * 0.03
+                            sx: cell.width * (0.08 + 0.84 * index / 5)
+                            sy: cell.height * caps.capOffset - cell.width * 0.06
+                            vx: (r1 - 0.5) * 140
+                            vy: -40 - 110 * r2
+                            size: cell.width * (0.16 + 0.14 * r2) * Math.sqrt(Math.max(0.2, caps.depth))
+                            spin: r1 < 0.5 ? -1 : 1
+                            seed: r1 * 10
+                        }
+                    }
+                }
+            }
+
+            // deep snow: now and then a clump breaks off the overhanging edge and falls
+            Loader {
+                id: slide
+                readonly property real period: 16 + cell.seed * 26
+                readonly property real phase: caps.time + cell.seed * 57
+                readonly property int n: Math.floor(phase / period)
+                readonly property int side: (n + Math.round(cell.seed * 10)) % 2
+                active: caps.physicsEnabled && caps.snowEnabled && cell.capDepth > 0.5
+                sourceComponent: Item {
+                    width: cell.width; height: cell.height
+                    Repeater {
+                        model: 3
+                        delegate: Clump {
+                            required property int index
+                            readonly property real dir: slide.side === 1 ? 1 : -1
+                            gx: cell.x; gy: cell.y
+                            t0: slide.n * slide.period - cell.seed * 57 + index * 0.12
+                            sx: slide.side === 1 ? cell.width * (1.01 - index * 0.04) : cell.width * (-0.01 + index * 0.04)
+                            sy: cell.height * caps.capOffset - cell.width * 0.05
+                            vx: dir * (18 + index * 14)
+                            vy: -10
+                            size: cell.width * (index === 0 ? 0.17 : 0.08) * Math.sqrt(cell.capDepth)
+                            spin: dir
+                            seed: slide.n + index
+                        }
+                    }
+                }
             }
 
             // raindrops bouncing off the top of the icon (driven by the scene clock)
@@ -318,29 +495,67 @@ Item {
                 }
             }
 
-            // raindrop that swells under the icon, stretches and falls (driven by the scene clock).
-            // The teardrop is painted once; growing and stretching are just transforms.
+            // raindrop: swells and wobbles under the icon, lets go, speeds up under gravity
+            // (stretching as it goes), and splashes on whatever is below it.
             Item {
                 id: drip
-                readonly property real period: 4.5 + cell.seed * 5
+                readonly property real size: Math.max(6, cell.width * 0.13)
+                readonly property real dx: cell.width * (0.3 + cell.seed * 0.4)
+                readonly property real y0: cell.height * 0.97
+                readonly property real landY: caps.landingY(cell.x + dx, cell.y + y0 + size) - cell.y
+                readonly property real tLand: caps.fallTime(y0, landY, 0, caps.gravity)
+                readonly property real hang: 2.0 + cell.seed * 1.6
+                readonly property real period: hang + tLand + 0.6 + cell.seed * 2.5
                 readonly property real ph: (caps.time + cell.seed * 13) % period
-                readonly property real grow: Math.min(1, ph / 2.2)
-                readonly property real fall: Math.max(0, (ph - 2.2) / 0.45)
-                readonly property real size: Math.max(5, cell.width * 0.1)
-                visible: caps.dripsEnabled && caps.raining && fall < 1
+                readonly property real grow: Math.min(1, ph / hang)
+                readonly property real tf: Math.max(0, ph - hang)
+                readonly property bool hanging: ph < hang
+                readonly property bool falling: tf > 0 && tf < tLand
+                readonly property real wob: hanging ? 0.09 * Math.sin(ph * 12.0) * grow * (0.4 + 0.6 * grow) : 0
+                readonly property real speed: caps.gravity * tf
+                readonly property real stretch: falling ? Math.min(0.9, speed / 900) : 0
+                visible: caps.dripsEnabled && caps.raining && (hanging || falling)
                 width: size; height: size * 1.22
-                x: cell.width * (0.3 + cell.seed * 0.4) - width / 2
-                y: cell.height * 0.97 + fall * fall * cell.height * 1.2
-                opacity: 1 - fall * fall
+                x: dx - width / 2
+                y: y0 + (falling ? 0.5 * caps.gravity * tf * tf : 0)
                 transform: Scale {
                     origin.x: drip.width / 2; origin.y: 0
-                    xScale: (0.35 + 0.65 * drip.grow) * (1 - 0.15 * drip.fall)
-                    yScale: (0.3 + 0.7 * drip.grow) * (1 + 0.5 * drip.fall)   // stretches as it lets go
+                    xScale: drip.hanging ? (0.35 + 0.65 * drip.grow) * (1 - drip.wob * 0.6) : 1 / Math.sqrt(1 + drip.stretch)
+                    yScale: drip.hanging ? (0.3 + 0.7 * drip.grow) * (1 + drip.wob) : 1 + drip.stretch
                 }
                 Canvas {
                     anchors.fill: parent
                     onWidthChanged: requestPaint()
                     onPaint: caps.paintDrop(getContext("2d"), width, height)
+                }
+            }
+            // ... and its splash
+            Item {
+                id: splash
+                readonly property real k: (drip.tf - drip.tLand) / 0.5
+                visible: caps.dripsEnabled && caps.raining && k >= 0 && k < 1
+                x: drip.dx; y: drip.landY
+                Rectangle {          // the drop flattening out
+                    width: drip.size * (1 + 2.2 * Math.sqrt(Math.max(0, splash.k))); height: width * 0.28
+                    radius: height / 2
+                    x: -width / 2; y: -height / 2
+                    color: "transparent"; border.color: "#d8e6f7"; border.width: 1
+                    opacity: 0.7 * (1 - splash.k)
+                }
+                Repeater {
+                    model: splash.visible ? 5 : 0
+                    delegate: Rectangle {
+                        required property int index
+                        readonly property real r1: ((index * 31 + cell.index * 7) % 23) / 23
+                        readonly property real vx: (index - 2) * 32 + (r1 - 0.5) * 30
+                        readonly property real vy: -(90 + 80 * r1)
+                        readonly property real t: Math.max(0, splash.k) * 0.5
+                        width: 2 + (index % 2); height: width; radius: width / 2
+                        x: vx * t - width / 2
+                        y: vy * t + 0.5 * caps.gravity * t * t - height / 2
+                        color: "#e4eefb"
+                        opacity: 0.9 * (1 - splash.k)
+                    }
                 }
             }
         }

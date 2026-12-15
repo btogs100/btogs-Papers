@@ -40,16 +40,19 @@ Window {
     // Plasma 6 desktop icons: delegates mark free spots "blank"; the icon item is as wide
     // as the cell (minus spacing) and iconSize tall, with the picture centred in it.
     GridView {
+        objectName: "icons"
+        property var names: ["Home", "", "Trash", "", "", "Notes", "Games", "", "Music", "btogsOS", "", ""]
         x: 12; y: 12; width: 420; height: 690
         cellWidth: 100; cellHeight: 104
         interactive: false
         visible: showIcons
-        model: ["Home", "", "Trash", "", "", "Notes", "Games", "", "Music", "btogsOS", "", ""]
+        model: names
         delegate: Item {
             id: dlg
             required property string modelData
             required property int index
             readonly property bool blank: modelData === ""
+            readonly property string display: modelData
             width: 100; height: 104
             Item {
                 id: iconItem
@@ -59,7 +62,7 @@ Window {
                 function toString() { return "Icon_QMLTYPE(" + width + "x" + height + ")"; }
                 Icon {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    c1: ["#4aa3ff","#000","#8c9bb0","#000","#000","#ffc93c","#8e6cff","#000","#ff5f7e","#00c2d6","#000","#000"][dlg.index]
+                    c1: ({ "Home": "#4aa3ff", "Trash": "#8c9bb0", "Notes": "#ffc93c", "Games": "#8e6cff", "Music": "#ff5f7e", "btogsOS": "#00c2d6" })[dlg.modelData] || "#000"
                 }
             }
             Text { visible: !dlg.blank; anchors.horizontalCenter: parent.horizontalCenter; y: 62; text: dlg.modelData; color: "white"; font.pixelSize: 13
