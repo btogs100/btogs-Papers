@@ -2,8 +2,8 @@
 Type=Application
 Name=btogs Papers
 GenericName=Wallpaper gallery
-Comment=Live weather, aurora, fluid, rainy window, your own videos and GIFs
-Exec=sh -c "systemsettings kcm_wallpaper || kcmshell6 kcm_wallpaper"
+Comment=Live weather, interactive koi pond, fireflies and zen garden, your own videos, GIFs and Lively web wallpapers
+Exec=sh -c "QML_XHR_ALLOW_FILE_READ=1 kcmshell6 kcm_wallpaper || systemsettings kcm_wallpaper"
 Icon=btogs-papers
 Categories=Settings;DesktopSettings;Qt;KDE;
 Keywords=wallpaper;live;lively;animated;weather;video;gif;

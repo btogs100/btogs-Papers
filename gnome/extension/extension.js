@@ -255,6 +255,16 @@ export default class LiveWallpapersExtension extends Extension {
             return GLib.SOURCE_CONTINUE;
         }));
 
+        // interactive wallpapers: tell the engine where the pointer is when it's over the
+        // desktop (not over a window, the top bar or the dock). Only reads, never takes input.
+        this._ptrPath = GLib.build_filenamev([this._runDir, 'pointer']);
+        this._ptrLast = '';
+        this._ptrSeen = [NaN, NaN, -1];
+        this._timers.push(GLib.timeout_add(GLib.PRIORITY_DEFAULT, 33, () => {
+            this._feedPointer();
+            return GLib.SOURCE_CONTINUE;
+        }));
+
         // `livewall stop` / `livewall start` create/remove this file (a pause switch that
         // doesn't depend on toggling the extension itself)
         const cfgDir = GLib.build_filenamev([GLib.get_user_config_dir(), 'btogs-livewallpapers']);
@@ -471,6 +481,56 @@ export default class LiveWallpapersExtension extends Extension {
             Main.layoutManager._updateBackgrounds();
         } catch (e) {
             log(`could not refresh backgrounds: ${e}`);
+        }
+    }
+
+    // ------------- pointer feed for interactive wallpapers
+    _isDesktopWindow(w) {
+        if (!w)
+            return false;
+        if (isEngineWindow(w))
+            return true;
+        try {
+            if (w.get_window_type() === Meta.WindowType.DESKTOP)
+                return true;
+            const id = `${w.get_wm_class() || ''} ${w.get_title() || ''}`;
+            if (/desktop icons|ding|desktop-icons/i.test(id))      // Ubuntu's desktop icons
+                return true;
+        } catch (e) { /* ignore */ }
+        return false;
+    }
+
+    _overDesktop(x, y) {
+        if (Main.overview?.visible || Main.layoutManager?.modalCount > 0)
+            return false;
+        let a = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
+        if (!a || a === global.stage)
+            return true;
+        for (; a; a = a.get_parent()) {
+            if (a instanceof Meta.WindowActor)
+                return this._isDesktopWindow(a.get_meta_window());
+            if (a === Main.layoutManager._backgroundGroup)
+                return true;
+        }
+        return false;
+    }
+
+    _feedPointer() {
+        try {
+            const [x, y, mods] = global.get_pointer();
+            const down = (mods & Clutter.ModifierType.BUTTON1_MASK) ? 1 : 0;
+            // nothing changed: no work at all
+            if (x === this._ptrSeen[0] && y === this._ptrSeen[1] && down === this._ptrSeen[2])
+                return;
+            this._ptrSeen = [x, y, down];
+            const over = this._overDesktop(x, y) ? 1 : 0;
+            const line = `${x} ${y} ${down} ${over}`;
+            if (line === this._ptrLast)
+                return;
+            this._ptrLast = line;
+            GLib.file_set_contents(this._ptrPath, line);
+        } catch (e) {
+            // ignore
         }
     }
 

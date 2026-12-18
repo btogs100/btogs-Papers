@@ -16,6 +16,10 @@ Window {
     }
     readonly property string configPath: arg("config")
     readonly property string statePath: arg("state")
+    // written by the shell extension: "x y buttonDown overDesktop" in screen coordinates
+    readonly property string pointerPath: statePath ? statePath.substring(0, statePath.lastIndexOf("/")) + "/pointer" : ""
+    property var pointer: [-1, -1, 0, 0]
+    property int wantsPointer: 0          // how many screens show an interactive wallpaper
 
     property string configJson: ""
     property bool covered: false
@@ -52,6 +56,18 @@ Window {
         interval: 1500; repeat: true; running: true; triggeredOnStart: true
         onTriggered: engine.poll()
     }
+    property Timer pointerTimer: Timer {
+        interval: 33; repeat: true
+        running: engine.wantsPointer > 0 && engine.pointerPath !== "" && !engine.covered
+        onTriggered: engine.read(engine.pointerPath, function (t) {
+            if (!t) return;
+            var v = t.trim().split(" ");
+            if (v.length < 4) return;
+            var n = [Number(v[0]), Number(v[1]), Number(v[2]), Number(v[3])];
+            if (n[0] !== engine.pointer[0] || n[1] !== engine.pointer[1] || n[2] !== engine.pointer[2] || n[3] !== engine.pointer[3])
+                engine.pointer = n;
+        })
+    }
     property Timer powerTimer: Timer {
         interval: 20000; repeat: true; running: true; triggeredOnStart: true
         onTriggered: engine.pollPower()
@@ -67,6 +83,8 @@ Window {
             configJson: engine.configJson
             covered: engine.covered
             onBattery: engine.onBattery
+            pointer: engine.pointer
+            onWantsPointerChanged: engine.wantsPointer += wantsPointer ? 1 : -1
         }
     }
 }

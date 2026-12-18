@@ -7,6 +7,7 @@ WallpaperItem {
     id: wallpaper
 
     WallpaperHost {
+        id: host
         anchors.fill: parent
         platform: "kde"
         configJson: wallpaper.configuration.Config
@@ -17,4 +18,9 @@ WallpaperItem {
     // Optional helpers, loaded separately so a missing module never breaks the wallpaper.
     Loader { id: windowWatcher; source: "WindowWatcher.qml" }
     Loader { id: powerWatcher; source: "PowerWatcher.qml" }
+    Loader {
+        id: pointerFeed
+        source: "PointerFeed.qml"
+        onLoaded: item.target = host
+    }
 }

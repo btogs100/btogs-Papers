@@ -38,7 +38,45 @@ ColumnLayout {
         push(c);
     }
     function setSection(sec, key, val) { var c = clone(cfg); c[sec][key] = val; push(c); }
+    function readText(path, done) {
+        var x = new XMLHttpRequest();
+        x.onreadystatechange = function () {
+            if (x.readyState === XMLHttpRequest.DONE) done((x.status === 200 || x.status === 0) && x.responseText ? x.responseText : null);
+        };
+        try { x.open("GET", path); x.send(); } catch (e) { done(null); }
+    }
+    // a Lively web wallpaper: the folder with index.html, LivelyInfo.json, LivelyProperties.json
+    function addWeb(url) {
+        var s = String(url);
+        var dir = s.substring(0, s.lastIndexOf("/"));
+        var folder = decodeURIComponent(dir.substring(dir.lastIndexOf("/") + 1));
+        var item = { id: "user-" + Date.now(), kind: "web", name: folder, path: /\.html?$/i.test(s) ? s : dir + "/index.html", thumb: "", desc: "", props: [] };
+        var pending = 2;
+        function finish() {
+            if (--pending > 0) return;
+            var c = clone(cfg);
+            c.library.push(item);
+            c.active = item.id;
+            push(c);
+        }
+        readText(dir + "/LivelyInfo.json", function (t) {
+            try {
+                var info = JSON.parse(t.replace(/^\uFEFF/, ""));
+                if (info.Title) item.name = info.Title;
+                if (info.Desc) item.desc = info.Desc;
+                if (info.FileName && /\.html?$/i.test(info.FileName) && !/\.html?$/i.test(s)) item.path = dir + "/" + info.FileName;
+                if (info.Thumbnail) item.thumb = dir + "/" + info.Thumbnail;
+                else if (info.Preview) item.thumb = dir + "/" + info.Preview;
+            } catch (e) {}
+            finish();
+        });
+        readText(dir + "/LivelyProperties.json", function (t) {
+            try { item.props = Catalog.livelyToSettings(JSON.parse(t.replace(/^\uFEFF/, ""))); } catch (e) {}
+            finish();
+        });
+    }
     function addFile(url) {
+        if (Catalog.kindOfPath(String(url)) === "web") { addWeb(url); return; }
         var c = clone(cfg);
         var id = "user-" + Date.now();
         var path = String(url);
@@ -329,7 +367,8 @@ ColumnLayout {
                 Layout.leftMargin: 202
                 wrapMode: Text.Wrap
                 opacity: 0.65
-                text: "Lightest to heaviest: Fluid, Live Weather (clear), Aurora, Rainy Window, Live Weather (rain/snow), your videos. "
+                text: "Lightest to heaviest: Zen Garden, Fluid, Live Weather (clear), Koi Pond, Fireflies, Aurora, Rainy Window, "
+                      + "Live Weather (rain/snow), your videos, web wallpapers. "
                       + "Everything stops completely while a window covers the desktop."
             }
         }
@@ -339,6 +378,7 @@ ColumnLayout {
         id: fileDialog
         title: "Add a wallpaper"
         nameFilters: ["Videos, GIFs and pictures (*.mp4 *.webm *.mkv *.mov *.m4v *.gif *.webp *.png *.jpg *.jpeg)",
+                      "Lively web wallpaper: its index.html or LivelyInfo.json (unzip it first) (*.html *.htm LivelyInfo.json)",
                       "All files (*)"]
         onAccepted: gallery.addFile(selectedFile)
     }

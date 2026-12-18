@@ -1,0 +1,2 @@
+{ "color": { "type": "color", "value": "#ff8a2b", "text": "Trail color" },
+  "count": { "type": "slider", "value": 5, "min": 1, "max": 10, "step": 1, "text": "Unused slider" } }

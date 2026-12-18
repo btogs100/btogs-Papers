@@ -13,7 +13,8 @@ Window {
     property int screenIndex: 0
 
     color: "black"
-    flags: Qt.FramelessWindowHint | Qt.WindowTransparentForInput
+    // takes the pointer only where nothing covers it (e.g. with Budgie's desktop icons off)
+    flags: Qt.FramelessWindowHint | (host.wantsPointer ? 0 : Qt.WindowTransparentForInput)
     width: screen ? screen.width : 1366
     height: screen ? screen.height : 768
 
@@ -25,12 +26,29 @@ Window {
     LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
 
     WallpaperHost {
+        id: host
         anchors.fill: parent
         platform: "budgie"
         configJson: win.configJson
         covered: win.covered
         onBattery: win.onBattery
         hold: win.configJson === ""
+
+        HoverHandler {
+            enabled: host.wantsPointer
+            onPointChanged: { host.pointerX = point.position.x; host.pointerY = point.position.y; }
+            onHoveredChanged: host.pointerInside = hovered
+        }
+        TapHandler {
+            enabled: host.wantsPointer
+            onTapped: (ev) => host.pointerTapped(ev.position.x, ev.position.y)
+            onPressedChanged: host.pointerDown = pressed
+        }
+        PointHandler {
+            enabled: host.wantsPointer
+            acceptedButtons: Qt.LeftButton
+            onPointChanged: if (active) { host.pointerX = point.position.x; host.pointerY = point.position.y; }
+        }
     }
     visible: true
 }

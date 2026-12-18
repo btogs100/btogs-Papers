@@ -4,7 +4,7 @@
 // Config (stored as one JSON string):
 // { active: "weather",
 //   scenes:  { <id>: { <setting>: value } },
-//   library: [ { id, kind: "video"|"image", name, path } ],
+//   library: [ { id, kind: "video"|"image"|"web", name, path, (web:) thumb, desc, props } ],
 //   clock:   { ... }, perf: { ... } }
 
 var HOURS = (function () {
@@ -60,6 +60,33 @@ var BUILTIN = [
             { key: "amount", label: "Rain", type: "slider", def: 0.7, from: 0.1, to: 1.0, step: 0.05 },
             { key: "speed", label: "Speed", type: "slider", def: 1.0, from: 0.3, to: 2.0, step: 0.05 },
             { key: "detail", label: "Fog on the glass", type: "slider", def: 0.6, from: 0.0, to: 1.0, step: 0.05 }
+        ]
+    },
+    {
+        id: "pond", name: "Koi Pond", kind: "Interactive", qml: "PondScene.qml", thumb: "pond.png", interactive: true,
+        desc: "Move the pointer to make ripples, click to drop a pebble. The koi come to where you click.",
+        settings: [
+            { key: "palette", label: "Pond floor", type: "choice", def: 0, options: ["River pebbles", "Slate", "Pale sand"] },
+            { key: "koi", label: "Koi", type: "slider", def: 3, from: 0, to: 4, step: 1 },
+            { key: "pads", label: "Lily pads", type: "slider", def: 0.45, from: 0.0, to: 1.0, step: 0.05 },
+            { key: "drops", label: "Drops from the trees", type: "slider", def: 0.35, from: 0.0, to: 2.0, step: 0.05 }
+        ]
+    },
+    {
+        id: "fireflies", name: "Fireflies", kind: "Interactive", qml: "FirefliesScene.qml", thumb: "fireflies.png", interactive: true,
+        desc: "A summer night meadow. Fireflies gather around the pointer; click to make them flash and scatter.",
+        settings: [
+            { key: "palette", label: "Night", type: "choice", def: 0, options: ["Blue hour", "Violet"] },
+            { key: "count", label: "Fireflies", type: "slider", def: 1.0, from: 0.3, to: 1.5, step: 0.05, percent: true }
+        ]
+    },
+    {
+        id: "sand", name: "Zen Garden", kind: "Interactive", qml: "SandScene.qml", thumb: "sand.png", interactive: true,
+        desc: "Raked sand around mossy stones. Drag to rake, click to rake circles. Uses no power while you don't touch it.",
+        settings: [
+            { key: "palette", label: "Sand", type: "choice", def: 0, options: ["Warm", "White gravel", "Dark slate"] },
+            { key: "finger", label: "Pointer draws faint lines", type: "bool", def: true },
+            { key: "spacing", label: "Rake width", type: "slider", def: 1.0, from: 0.6, to: 1.6, step: 0.05 }
         ]
     }
 ];
@@ -182,8 +209,27 @@ function fileName(path) {
 }
 function isAnimated(path) { return /\.(gif|webp|apng)$/i.test(String(path)); }
 function kindOfPath(path) {
+    if (/(\.html?|livelyinfo\.json)$/i.test(String(path))) return "web";
     return /\.(mp4|webm|mkv|mov|m4v|avi|ogv)$/i.test(String(path)) ? "video" : "image";
 }
+
+// Lively's LivelyProperties.json -> our settings rows (values go back to the page unchanged)
+function livelyToSettings(props) {
+    var out = [];
+    for (var key in props) {
+        var p = props[key], label = p.text || key, t = String(p.type || "").toLowerCase();
+        if (t === "slider") out.push({ key: key, label: label, type: "slider", def: Number(p.value), from: Number(p.min), to: Number(p.max), step: Number(p.step || 1) });
+        else if (t === "checkbox") out.push({ key: key, label: label, type: "bool", def: p.value === true });
+        else if (t === "dropdown") out.push({ key: key, label: label, type: "choice", def: Number(p.value || 0), options: p.items || [] });
+        else if (t === "color") out.push({ key: key, label: label, type: "color", def: String(p.value || "#ffffff") });
+        else if (t === "textbox") out.push({ key: key, label: label, type: "text", def: String(p.value || "") });
+    }
+    return out;
+}
+var WEB_SETTINGS = [
+    { key: "__mute", label: "Mute sound", type: "bool", def: true },
+    { key: "__zoom", label: "Zoom", type: "slider", def: 1.0, from: 0.5, to: 2.0, step: 0.05 }
+];
 
 // every selectable wallpaper (built-ins first, then the user's own files)
 function entries(cfg) {
@@ -191,6 +237,15 @@ function entries(cfg) {
     var lib = cfg && cfg.library ? cfg.library : [];
     for (var i = 0; i < lib.length; i++) {
         var u = lib[i];
+        if (u.kind === "web") {
+            out.push({
+                id: u.id, name: u.name || "Web wallpaper", kind: "Web", qml: "WebScene.qml",
+                path: u.path, user: true, web: true, interactive: true, thumb: u.thumb || "",
+                desc: (u.desc ? u.desc + "  " : "") + "(Lively web wallpaper, needs Qt WebEngine; heavier than the built-in ones)",
+                settings: (u.props || []).concat(WEB_SETTINGS)
+            });
+            continue;
+        }
         out.push({
             id: u.id, name: u.name || fileName(u.path), kind: u.kind === "video" ? "Video" : (isAnimated(u.path) ? "GIF" : "Image"),
             qml: u.kind === "video" ? "VideoScene.qml" : "ImageScene.qml",

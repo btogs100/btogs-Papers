@@ -13,6 +13,15 @@ built to barely touch performance on a 4 GB, 1.1 GHz Chromebook.
 - **Aurora**: northern lights over mountains and a still lake
 - **Fluid**: soft flowing gradients (includes btogsOS cyan + orange). The lightest one.
 - **Rainy Window**: city lights through fogged glass with sliding raindrops
+- **Interactive** (they react to your pointer on the desktop, like Lively's):
+  - **Koi Pond**: real wave physics. The pointer leaves a wake, a click drops a pebble, koi come to where you click
+  - **Fireflies**: a night meadow; fireflies gather around the pointer and scatter in a flash when you click
+  - **Zen Garden**: drag to rake the sand, click to rake circles. Draws nothing while you don't touch it
+  - **Lively web wallpapers**: unzip one and add its `index.html` or `LivelyInfo.json`. Its settings
+    (LivelyProperties.json) show up in the gallery, and the pointer is passed to the page. Needs Qt WebEngine
+    (`sudo apt install qml6-module-qtwebengine`, Arch: `sudo pacman -S qt6-webengine`) and is heavier than the built-ins.
+  - Pointer support: KDE (always; icons, selection and menus keep working), Ubuntu (through the GNOME extension),
+    Budgie (only where Budgie's desktop icons don't cover the wallpaper; otherwise they animate on their own)
 - **Your own**: videos, GIFs, animated WebP, pictures
 - **Weather effects on any wallpaper**: rain, snow, fog and lightning layered over Aurora, Fluid, Rainy Window
   or your own videos, either **synced to the real weather in your area** or a fixed weather
@@ -20,6 +29,8 @@ built to barely touch performance on a 4 GB, 1.1 GHz Chromebook.
   rain splashes and bounces off them
 - **Clock faces** over any wallpaper: Lock screen, Mond (Rainmeter style), Analog, Stacked, Minimal, Ring,
   each with its own options (font, weight, size, position, color, accent, dial marks, second hand...)
+
+![Interactive wallpapers: Koi Pond, Fireflies, Zen Garden](docs/screenshots/interactive.png)
 
 ![Clock faces](docs/screenshots/clocks.png)
 

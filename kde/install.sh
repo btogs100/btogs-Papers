@@ -13,6 +13,7 @@ command -v kpackagetool6 >/dev/null 2>&1 || { echo "kpackagetool6 not found: thi
 if [ "$1" = "--remove" ]; then
     kpackagetool6 -t Plasma/Wallpaper -r "$ID" || true
     rm -f "$APPS/btogs-live-wallpapers.desktop"
+    rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-workspace/env/btogs-papers.sh"
     rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/btogs-papers.svg" "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps/btogs-papers.png"
     echo "Removed btogs Papers."
     exit 0
@@ -41,6 +42,15 @@ cp "$DIR/btogs-live-wallpapers.desktop" "$APPS/"
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" >/dev/null 2>&1 || true
 echo "Added 'btogs Papers' to the app menu."
 
+# Adding a Lively web wallpaper reads its LivelyInfo.json / LivelyProperties.json from the
+# settings window; Qt only allows QML to read local files when this is set (from next login).
+ENVD="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-workspace/env"
+mkdir -p "$ENVD"
+printf '%s\n' '# btogs Papers: lets the wallpaper settings read Lively wallpapers'"'"' info files' 'export QML_XHR_ALLOW_FILE_READ=1' > "$ENVD/btogs-papers.sh"
+
+if ! ls /usr/lib/*/qt6/qml/QtWebEngine >/dev/null 2>&1 && ! ls /usr/lib/qt6/qml/QtWebEngine >/dev/null 2>&1; then
+    echo "Tip: for Lively web wallpapers run:  sudo apt install qml6-module-qtwebengine   (Arch: sudo pacman -S qt6-webengine)"
+fi
 if ! ls /usr/lib/*/qt6/qml/QtMultimedia >/dev/null 2>&1 && ! ls /usr/lib/qt6/qml/QtMultimedia >/dev/null 2>&1; then
     echo "Tip: for your own video wallpapers run:  sudo apt install qml6-module-qtmultimedia"
 fi

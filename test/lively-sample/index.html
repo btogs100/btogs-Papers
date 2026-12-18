@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#0b1020;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+// Test wallpaper in Lively's format: trails follow the mouse, clicks make bursts.
+var c = document.getElementById('c'), g = c.getContext('2d'), color = '#00c4de', dots = [], clicks = 0, moves = 0;
+function size() { c.width = innerWidth; c.height = innerHeight; }
+addEventListener('resize', size); size();
+document.addEventListener('mousemove', function (e) { moves++; dots.push({ x: e.clientX, y: e.clientY, r: 6, a: 1 }); });
+document.addEventListener('click', function (e) { clicks++; for (var i = 0; i < 24; i++) { var t = i / 24 * 6.283; dots.push({ x: e.clientX + Math.cos(t) * 40, y: e.clientY + Math.sin(t) * 40, r: 10, a: 1 }); } });
+function livelyPropertyListener(name, val) { if (name === 'color') color = val; }
+(function loop() {
+  g.fillStyle = 'rgba(11,16,32,0.25)'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = color;
+  dots = dots.filter(function (d) { d.a -= 0.02; return d.a > 0; });
+  dots.forEach(function (d) { g.globalAlpha = d.a; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 6.283); g.fill(); });
+  g.globalAlpha = 1; g.fillStyle = '#fff'; g.font = '20px sans-serif'; g.fillText('moves ' + moves + '  clicks ' + clicks + '  color ' + color, 20, 40);
+  requestAnimationFrame(loop);
+})();
+</script></body></html>

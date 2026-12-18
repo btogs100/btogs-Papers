@@ -13,6 +13,16 @@ Item {
     property string platform: "kde"       // "kde" | "budgie" (for help messages)
     property bool hold: false             // wait (e.g. until the config file has been read)
 
+    // The pointer, when it's over the desktop (fed by the platform: KDE, GNOME extension...).
+    // Interactive wallpapers read these; everything else ignores them.
+    property real pointerX: -1
+    property real pointerY: -1
+    property bool pointerInside: false
+    property bool pointerDown: false
+    signal pointerTapped(real x, real y)
+    readonly property bool wantsPointer: scene !== null && scene !== undefined && scene.interactive === true && !paused
+    onPointerTapped: (x, y) => { if (scene && scene.tap) scene.tap(x, y); }
+
     readonly property var cfg: Catalog.parse(configJson)
     readonly property var entry: Catalog.entry(cfg, cfg.active)
     readonly property var sceneSettings: Catalog.settingsFor(cfg, entry)
@@ -50,6 +60,12 @@ Item {
     Binding { target: sceneLoader.item; property: "maxFps"; value: host.maxFps; when: sceneLoader.item !== null }
     Binding { target: sceneLoader.item; property: "quality"; value: host.cfg.perf.quality; when: sceneLoader.item !== null }
     Binding { target: sceneLoader.item; property: "online"; value: host.online; when: sceneLoader.item !== null }
+    Binding { target: sceneLoader.item; property: "pointer"; value: Qt.point(host.pointerX, host.pointerY)
+              when: sceneLoader.item !== null && sceneLoader.item.interactive === true }
+    Binding { target: sceneLoader.item; property: "pointerInside"; value: host.pointerInside
+              when: sceneLoader.item !== null && sceneLoader.item.interactive === true }
+    Binding { target: sceneLoader.item; property: "pointerDown"; value: host.pointerDown
+              when: sceneLoader.item !== null && sceneLoader.item.interactive === true }
 
     WeatherFX {
         id: fxLayer
