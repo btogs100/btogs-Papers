@@ -75,7 +75,10 @@ Item {
         anchors.fill: parent
         active: !host.hold
         // wallpapers that use the weather (Live Weather) get the shared weather service
-        onLoaded: if (item && item.hasOwnProperty("service")) item.service = weatherService
+        onLoaded: {
+            if (item && item.hasOwnProperty("service")) item.service = weatherService;
+            if (item && item.hasOwnProperty("interactMode")) item.interactMode = Qt.binding(function () { return host.interactOn; });
+        }
         source: host.entry ? Qt.resolvedUrl(host.entry.qml) : ""
         asynchronous: false
     }
@@ -92,8 +95,6 @@ Item {
     Binding { target: sceneLoader.item; property: "pointerDown"; value: host.scenePointerDown
               when: sceneLoader.item !== null && sceneLoader.item.interactive === true }
 
-    Binding { target: sceneLoader.item; property: "interactMode"; value: host.interactOn
-              when: sceneLoader.item !== null && ("interactMode" in sceneLoader.item) }
 
     WeatherFX {
         id: fxLayer
