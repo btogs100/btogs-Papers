@@ -18,6 +18,8 @@ Item {
     property bool raining: false
     property real time: 0
     property bool paused: false
+    property bool forceScan: false      // Interactive Mode needs the icons and panels even without weather
+    property bool ledgeSnow: true       // false: Interactive Mode draws the snow on the panel itself
     property bool physicsEnabled: true  // clumps fall off deep snow; moving an icon shakes its snow off
 
     // remembered per icon (by file name): where it was, and when its snow was shaken off
@@ -30,7 +32,7 @@ Item {
     property var grids: []
     property double lastFullScan: 0
 
-    readonly property bool active: ((snowEnabled || taskbarEnabled) && depth > 0.01) || ((dripsEnabled || splashEnabled) && raining) || showOutlines
+    readonly property bool active: ((snowEnabled || taskbarEnabled) && depth > 0.01) || ((dripsEnabled || splashEnabled) && raining) || showOutlines || forceScan
 
     Timer {
         interval: 700; repeat: true; triggeredOnStart: true
@@ -87,7 +89,7 @@ Item {
     // Works for full-width, floating and "fit content" panels; auto-hidden panels reserve
     // no space, so they get no snow.
     function computeLedges() {
-        if (!taskbarEnabled || !containment) return [];
+        if (!(taskbarEnabled || forceScan) || !containment) return [];
         var reg = containment.availableScreenRegion;
         if (!reg || reg.length === undefined || reg.length === 0) return [];
         var o = containment.mapToItem(caps, 0, 0);
@@ -164,6 +166,53 @@ Item {
         if (JSON.stringify(l) !== JSON.stringify(ledges)) ledges = l;
     }
     onTaskbarEnabledChanged: scan()
+    // ---- Is there something of the desktop's own here: an icon (or its label), a widget, or
+    // is it being edited? Looked up at the moment of the press, so it's never out of date.
+    function desktopItemAt(x, y) {
+        if (!containment) containment = findContainment();
+        if (grids.length === 0) { var g = []; findGrids(caps.Window.contentItem, g, 0); grids = g; }
+        for (var k = 0; k < grids.length; k++) {
+            var grid = grids[k];
+            if (!grid || !grid.visible || !grid.contentItem) continue;
+            var kids = grid.contentItem.children;
+            for (var i = 0; i < kids.length; i++) {
+                var d = kids[i];
+                if (!d.visible || d.width < 16 || d.blank === true) continue;
+                if ((d.display === undefined || String(d.display) === "") && !findIcon(d, 0, null)) continue;
+                var r = d.mapToItem(caps, 0, 0, d.width, d.height);
+                if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) return true;
+            }
+        }
+        return containment ? widgetAt(containment, x, y, 0) : false;
+    }
+    function widgetAt(item, x, y, lvl) {
+        var ch = item.children;
+        for (var i = 0; i < ch.length; i++) {
+            var c = ch[i];
+            if (!c.visible || c === caps.sceneRoot) continue;
+            if (c.editMode === true) return true;                        // desktop or widget in edit mode
+            if (c.applet !== undefined && c.editMode !== undefined) {    // a widget's container
+                var r = c.mapToItem(caps, 0, 0, c.width, c.height);
+                if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) return true;
+            } else if (lvl < 7 && !isGrid(c) && widgetAt(c, x, y, lvl + 1)) return true;
+        }
+        return false;
+    }
+    // ---- Interactive Mode: how much snow is on icon i, take it in your hand, or knock it off
+    function capDepthOf(i) {
+        var r = rects[i];
+        return !r ? 0 : depth * (r.shedAt < 0 || time < r.shedAt ? 1 : Math.min(1, (time - r.shedAt) / 90));
+    }
+    function clearCap(i, gone) {
+        var r = rects[i];
+        if (!r) return;
+        r.shedAt = time; r.ox = r.x; r.oy = r.y; r.fresh = gone;
+        // the next scan reads iconState, so it has to know too
+        for (var k in iconState) { var e = iconState[k]; if (e.x === r.x && e.y === r.y) { e.shedAt = time; e.ox = r.x; e.oy = r.y; } }
+        rects = rects.slice();
+    }
+    function takeSnow(i) { clearCap(i, true); }
+    function shake(i) { if (capDepthOf(i) > 0.12) clearCap(i, false); }
     // forget everything and look for icons and panels again
     function refresh() {
         grids = []; rects = []; ledges = []; containment = null; lastFullScan = 0;
@@ -412,7 +461,7 @@ Item {
             // the icon was dragged away: its snow tumbles off where it used to be
             Loader {
                 active: caps.physicsEnabled && caps.snowEnabled && cell.shedAt >= 0 && !modelData.fresh
-                        && caps.time >= cell.shedAt && caps.time - cell.shedAt < 3
+                        && caps.time >= cell.shedAt && caps.time - cell.shedAt < 3 && cell.shedAt >= 0
                 sourceComponent: Item {
                     x: modelData.ox - cell.x; y: modelData.oy - cell.y
                     width: cell.width; height: cell.height
@@ -563,7 +612,7 @@ Item {
 
     // snow along the top edge of the taskbar / panels
     Repeater {
-        model: caps.taskbarEnabled && caps.depth > 0.01 ? caps.ledges : []
+        model: caps.taskbarEnabled && caps.ledgeSnow && caps.depth > 0.01 ? caps.ledges : []
         delegate: Canvas {
             required property var modelData
             required property int index

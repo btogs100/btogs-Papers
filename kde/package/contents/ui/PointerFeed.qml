@@ -47,6 +47,17 @@ Item {
                 feed.target.pointerY = h.y;
             }
 
+            // Interactive Mode only: a press on free desktop (never on an icon) is kept for the
+            // wallpaper, so raking or throwing snow doesn't draw Plasma's selection box.
+            MouseArea {
+                anchors.fill: parent
+                z: -1
+                enabled: feed.enabled && feed.target.interactOn === true
+                acceptedButtons: Qt.LeftButton
+                preventStealing: true
+                onPressed: (m) => { var h = ov.toHost(Qt.point(m.x, m.y)); m.accepted = feed.target.claimsPress(h.x, h.y); }
+            }
+
             HoverHandler {
                 id: hover
                 enabled: feed.enabled
@@ -60,11 +71,11 @@ Item {
                 onPointChanged: if (active) ov.send(point.position)
                 onActiveChanged: {
                     if (!feed.target) return;
-                    feed.target.pointerDown = active;
                     var p = point.position;
+                    if (active) ov.send(p);          // position first, then the press
+                    feed.target.pointerDown = active;
                     if (active) {
                         ov.pressX = p.x; ov.pressY = p.y; ov.pressT = Date.now();
-                        ov.send(p);
                     } else if (Math.abs(p.x - ov.pressX) + Math.abs(p.y - ov.pressY) < 8 && Date.now() - ov.pressT < 450) {
                         var h = ov.toHost(p);
                         feed.target.pointerTapped(h.x, h.y);

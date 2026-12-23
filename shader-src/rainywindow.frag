@@ -9,6 +9,7 @@ layout(std140, binding = 0) uniform buf {
     float wk;
 };
 layout(binding = 1) uniform sampler2D water;
+layout(binding = 2) uniform sampler2D wipeTex;      // where a finger wiped the glass
 //#include common
 
 vec3 lightColor(float h) {
@@ -64,21 +65,44 @@ vec3 city(vec2 uv, float blur) {
     return col;
 }
 
+// the street outside, only seen through glass that's been wiped clear: two rows of buildings with lit windows
+vec3 skyline(vec2 uv, vec3 col) {
+    for (int L = 0; L < 2; L++) {
+        float fl = float(L);
+        float x = uv.x * aspect * (7.0 - 2.6 * fl) + fl * 5.3;
+        float id = floor(x), fx = fract(x);
+        float h = hash12(vec2(id, 3.0 + fl));
+        float topY = mix(0.40, 0.70, h) - 0.17 * fl + 0.02 * step(0.55, hash12(vec2(id, 9.0))) * step(abs(fx - 0.5), 0.16);
+        if (uv.y > topY || fx < 0.03) continue;
+        vec3 wall = mix(vec3(0.020, 0.024, 0.040), lightColor(0.1) * 0.055, smoothstep(topY, topY - 0.5, uv.y)) * (1.0 - 0.45 * fl);
+        vec2 g = vec2(fx * (8.0 + floor(h * 5.0)), uv.y * (62.0 - 20.0 * fl));
+        vec2 w = abs(fract(g) - 0.5);
+        float lit = hash12(floor(g) + vec2(id * 13.0, fl * 31.0));
+        float win = step(w.x, 0.27) * step(w.y, 0.30) * step(0.07, fx) * step(fx, 0.96) * step(uv.y, topY - 0.02);
+        vec3 wc = mix(lightColor(fract(lit * 37.0)), vec3(1.0, 0.80, 0.50), 0.55);
+        wall += win * (lit > 0.62 ? wc * (0.35 + 0.9 * fract(lit * 91.0)) : vec3(0.018, 0.024, 0.036));
+        col = wall;
+    }
+    return col;
+}
+
 void main() {
     vec2 uv = vec2(qt_TexCoord0.x, 1.0 - qt_TexCoord0.y);
     float t = time;
     vec4 dr = waterAt(water, qt_TexCoord0, wsize, wk);
     // water wipes the fog off the glass around itself
     float wet = smoothstep(0.04, 0.3, texture(water, qt_TexCoord0).a);
-    float fog = clamp(detail, 0.0, 1.0) * (1.0 - wet * 0.85);
+    float wiped = smoothstep(0.08, 0.75, texture(wipeTex, qt_TexCoord0).a);
+    float fog = clamp(detail, 0.0, 1.0) * (1.0 - wet * 0.85) * (1.0 - wiped);
     // fogged glass: blurry, slightly milky
     vec3 blurry = city(uv, 1.0);
     vec3 col = blurry;
     if (fog < 0.999) {
         vec3 clear = city(uv, 0.35);
+        if (wiped > 0.01) clear = mix(clear, skyline(uv, city(uv, 0.06)), wiped);
         col = mix(clear, blurry, fog);
     }
-    col = mix(col, col * 0.85 + vec3(0.025, 0.028, 0.035), fog * 0.6);
+    col = mix(col, col * 0.80 + vec3(0.046, 0.052, 0.066), fog * 0.75);
     // drops act as tiny lenses: a sharp, flipped view of the lights
     if (dr.z > 0.001) {
         vec3 lt = dropLight(dr, 0.3);

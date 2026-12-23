@@ -20,14 +20,39 @@ Item {
     property bool pointerInside: false
     property bool pointerDown: false
     signal pointerTapped(real x, real y)
-    readonly property bool wantsPointer: scene !== null && scene !== undefined && scene.interactive === true && !paused
-    onPointerTapped: (x, y) => { if (scene && scene.tap) scene.tap(x, y); }
+    readonly property bool wantsPointer: !paused && (interactOn || (scene !== null && scene !== undefined && scene.interactive === true))
+
+    // ---------------- Interactive Mode ----------------
+    readonly property bool interactOn: cfg.interact.enabled
+    readonly property bool sceneTool: scene !== null && scene !== undefined && (scene.sceneTool === true || entry.web === true)
+    // a press either picks up snow / wipes the glass (InteractLayer) or goes to the wallpaper
+    property bool scenePointerDown: false
+    property bool tookPress: false
+    onPointerDownChanged: {
+        if (pointerDown) { 
+            if (interactOn && !(play.snowy && (play.ballAt(pointerX, pointerY) >= 0 || play.capAt(pointerX, pointerY) >= 0))
+                && snowCaps.desktopItemAt(pointerX, pointerY)) { tookPress = true; return; }
+            tookPress = interactOn && play.press(pointerX, pointerY);
+            scenePointerDown = !tookPress;
+        }
+        else { if (tookPress) play.release(); scenePointerDown = false; }
+    }
+    onPointerTapped: (x, y) => { if (!tookPress && scene && scene.tap) scene.tap(x, y); }
+    // KDE asks before a press reaches the desktop: true = the wallpaper takes it (Interactive Mode).
+    // Icons and widgets always win, except the snow lying on top of an icon.
+    function claimsPress(x, y) {
+        if (!interactOn || paused) return false;
+        if (play.snowy && (play.ballAt(x, y) >= 0 || play.capAt(x, y) >= 0)) return true;
+        if (snowCaps.desktopItemAt(x, y)) return false;
+        return play.playable || (scene !== null && scene !== undefined && scene.interactive === true);
+    }
 
     readonly property var cfg: Catalog.parse(configJson)
     readonly property var entry: Catalog.entry(cfg, cfg.active)
     readonly property var sceneSettings: Catalog.settingsFor(cfg, entry)
     readonly property bool paused: (cfg.perf.pauseCovered && covered) || (onBattery && cfg.perf.battery === 2)
-    readonly property int maxFps: (onBattery && cfg.perf.battery === 1) ? Math.min(12, cfg.perf.maxFps) : cfg.perf.maxFps
+    readonly property bool playing: interactOn && cfg.interact.smooth && pointerInside && !onBattery
+    readonly property int maxFps: playing ? Math.max(30, cfg.perf.maxFps) : (onBattery && cfg.perf.battery === 1) ? Math.min(12, cfg.perf.maxFps) : cfg.perf.maxFps
     readonly property var scene: sceneLoader.item
     readonly property var weatherSettings: Catalog.settingsFor(cfg, Catalog.entry(cfg, "weather"))
     readonly property bool fxOn: cfg.fx.enabled && entry.id !== "weather"
@@ -64,8 +89,11 @@ Item {
               when: sceneLoader.item !== null && sceneLoader.item.interactive === true }
     Binding { target: sceneLoader.item; property: "pointerInside"; value: host.pointerInside
               when: sceneLoader.item !== null && sceneLoader.item.interactive === true }
-    Binding { target: sceneLoader.item; property: "pointerDown"; value: host.pointerDown
+    Binding { target: sceneLoader.item; property: "pointerDown"; value: host.scenePointerDown
               when: sceneLoader.item !== null && sceneLoader.item.interactive === true }
+
+    Binding { target: sceneLoader.item; property: "interactMode"; value: host.interactOn
+              when: sceneLoader.item !== null && ("interactMode" in sceneLoader.item) }
 
     WeatherFX {
         id: fxLayer
@@ -101,13 +129,14 @@ Item {
     // Snow on the icons, taskbar and clock belongs to the weather that made it:
     // switching wallpaper or weather effects starts clean instead of slowly melting.
     readonly property string effectsKey: cfg.active + "|" + cfg.fx.enabled + "|" + cfg.fx.mode
-    onEffectsKeyChanged: snowDepth = 0
+    onEffectsKeyChanged: { snowDepth = 0; play.reset(); }
     // the "Clear snow & refresh effects" button stamps physics.clearAt
     readonly property real clearAt: cfg.physics.clearAt || 0
     // only a press from the last minute counts, so a saved old stamp never fires at startup
     onClearAtChanged: if (clearAt > 0 && Math.abs(Date.now() - clearAt) < 60000) clearEffects()
     function clearEffects() {
         snowDepth = 0;
+        play.reset();
         snowCaps.refresh();
         if (scene && scene.bake) scene.bake(false);
         else if (scene && scene.redraw) scene.redraw();
@@ -118,7 +147,7 @@ Item {
     // (separate timers would each trigger their own redraws).
     readonly property int wantFps: Math.max(scene && scene.wantFps !== undefined ? scene.wantFps : 0,
                                             fxOn ? fxLayer.wantFps : 0,
-                                            clockItem.wantFps)
+                                            clockItem.wantFps, play.wantFps)
     readonly property int tickFps: Math.min(maxFps, wantFps)
     property double lastTick: 0
     Timer {
@@ -132,6 +161,7 @@ Item {
             if (host.scene && host.scene.advance) host.scene.advance(dt);
             if (host.fxOn) fxLayer.advance(dt);
             clockItem.advance(dt);
+            if (host.interactOn) play.advance(dt);
         }
     }
     Timer {
@@ -160,6 +190,8 @@ Item {
         taskbarEnabled: host.cfg.physics.snowTaskbar
         physicsEnabled: host.cfg.physics.snowPhysics
         taskbarLift: host.cfg.physics.taskbarLift
+        forceScan: host.interactOn
+        ledgeSnow: !host.interactOn
     }
 
     // Shown if a wallpaper can't load (for example video support isn't installed)
@@ -209,5 +241,21 @@ Item {
         snowDepth: host.cfg.physics.snowClock ? host.snowDepth : 0
         rainAmt: host.cfg.physics.rainClock ? host.rainNow : 0
         fxTime: host.fxTime
+    }
+
+    InteractLayer {
+        id: play
+        objectName: "play"
+        anchors.fill: parent
+        on: host.interactOn && !host.hold
+        snow: host.cold ? host.snowNow : 0
+        depth: host.snowDepth
+        quick: host.fixedWeather
+        caps: snowCaps
+        glass: host.rainNow > 0.02 && !host.weatherActive && host.fxOn ? fxLayer.glass
+               : host.scene && host.scene.glass !== undefined ? host.scene.glass : null
+        sceneTool: host.sceneTool
+        px: host.pointerX; py: host.pointerY
+        inside: host.pointerInside
     }
 }

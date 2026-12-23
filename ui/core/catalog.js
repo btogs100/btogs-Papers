@@ -35,7 +35,7 @@ var BUILTIN = [
         ]
     },
     {
-        id: "aurora", name: "Aurora", kind: "Live", qml: "ShaderScene.qml", shader: "aurora", thumb: "aurora.png",
+        id: "aurora", name: "Aurora", kind: "Live", qml: "ShaderScene.qml", shader: "aurora", backdrop: "auroraland", thumb: "aurora.png",
         desc: "Northern lights over mountains and a still lake.", fps: 15, scales: [0.5, 0.7, 1.0],
         settings: [
             { key: "palette", label: "Colors", type: "choice", def: 0, options: ["Emerald", "Violet", "btogsOS cyan & orange", "Rose"] },
@@ -85,6 +85,8 @@ var BUILTIN = [
         desc: "Raked sand around mossy stones. Drag to rake, click to rake circles. Uses no power while you don't touch it.",
         settings: [
             { key: "palette", label: "Sand", type: "choice", def: 0, options: ["Warm", "White gravel", "Dark slate"] },
+            { key: "tool", label: "Tool (Interactive Mode)", type: "choice", def: 0, options: ["Rake", "Smoothing board"] },
+            { key: "petals", label: "Cherry petals", type: "slider", def: 0.5, from: 0.0, to: 1.0, step: 0.05 },
             { key: "finger", label: "Pointer draws faint lines", type: "bool", def: true },
             { key: "spacing", label: "Rake width", type: "slider", def: 1.0, from: 0.6, to: 1.6, step: 0.05 }
         ]
@@ -158,6 +160,38 @@ var PHYSICS = [
     { key: "taskbarLift", label: "Taskbar snow position", type: "slider", def: -3, from: -12, to: 24, step: 1, unit: "px", when: { key: "snowTaskbar", is: [true] } }
 ];
 
+// Interactive Mode: hands-on tools for every wallpaper
+var INTERACT = [
+    { key: "enabled", label: "Interactive Mode", type: "bool", def: false },
+    { key: "smooth", label: "Smoother while you play (30 fps)", type: "bool", def: false, when: { key: "enabled", is: [true] } }
+];
+var PLAY = {
+    weather: "When it snows: scoop up snow, roll it bigger, throw it or stack a snowman. When it rains: drag to wipe the glass.",
+    aurora: "Hold the pointer in the sky to gather the lights, click for a shooting star.",
+    fluid: "Move the pointer to stir the colors, hold to swirl them.",
+    rainywindow: "Drag to wipe the window or draw in the fog. The water you push along runs down.",
+    pond: "Hold to sprinkle fish food and watch the koi race for it.",
+    fireflies: "Hold to catch fireflies in the jar, click to let them out.",
+    sand: "Drag to rake (or smooth) the sand, click to rake circles, and drag the stones to move them."
+};
+function playHint(e) { return !e ? "" : PLAY[e.id] || (e.web ? "Clicks and drags go to the page." : "Turn on snow or rain under Weather effects, then pick up snow or wipe the glass."); }
+
+// What Interactive Mode costs here (from measurements, not guesses). warn = worth a warning.
+function playCost(cfg, e) {
+    if (!e) return { warn: false, text: "" };
+    var smooth = cfg.interact.smooth, sky = e.id === "weather" || cfg.fx.enabled;
+    var tail = cfg.perf.quality > 0 ? " Set Quality to Low (Performance tab) if it stutters." : "";
+    if (e.web) return { warn: true, text: "Web wallpapers run a whole browser engine: the heaviest kind, not a good idea on a Chromebook." };
+    if (sky) return { warn: true, text: "Playing with snow or water uses up to about 15% more on top of weather effects, which are already the heaviest thing here. On a slow computer, turn this off when you're done playing." + tail };
+    if (e.id === "sand") return { warn: true, text: "Free while you leave it alone, but raking makes your computer work hard until you stop." + tail };
+    if (e.id === "fireflies") return { warn: true, text: "Uses nearly twice as much while you move the jar around, and almost nothing extra when you don't." + tail };
+    if (smooth) {
+        if (e.id === "pond" || e.id === "rainywindow") return { warn: true, text: "At 30 fps this uses about 60-70% more while the pointer is on the desktop. Turn off \"Smoother while you play\" on a slow computer." };
+    }
+    if (e.kind === "Video" || e.kind === "GIF" || e.kind === "Image") return { warn: false, text: "Costs nothing until you turn on snow or rain." };
+    return { warn: false, text: "No noticeable slowdown with this wallpaper." };
+}
+
 var PERF = [
     { key: "quality", label: "Quality", type: "choice", def: 0, options: ["Low (recommended for Chromebooks)", "Balanced", "High"] },
     { key: "maxFps", label: "Max frame rate", type: "choice", def: 15,
@@ -179,7 +213,7 @@ function withDefaults(schema, values) {
 }
 
 function defaults() {
-    return { version: 2, active: "weather", scenes: {}, library: [], clock: defaultsOf(CLOCK), perf: defaultsOf(PERF), fx: defaultsOf(FX), physics: defaultsOf(PHYSICS) };
+    return { version: 2, active: "weather", scenes: {}, library: [], clock: defaultsOf(CLOCK), perf: defaultsOf(PERF), fx: defaultsOf(FX), physics: defaultsOf(PHYSICS), interact: defaultsOf(INTERACT) };
 }
 
 function parse(json) {
@@ -197,7 +231,8 @@ function parse(json) {
         clock: withDefaults(CLOCK, c.clock),
         perf: withDefaults(PERF, perf),
         fx: withDefaults(FX, c.fx),
-        physics: withDefaults(PHYSICS, c.physics)
+        physics: withDefaults(PHYSICS, c.physics),
+        interact: withDefaults(INTERACT, c.interact)
     };
 }
 

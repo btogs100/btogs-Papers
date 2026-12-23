@@ -18,6 +18,24 @@ Item {
     property point pointer: Qt.point(-1, -1)
     property bool pointerInside: false
     property bool pointerDown: false
+    // Interactive Mode: a glass jar. Hold to catch fireflies, click to let them out again
+    property bool interactMode: false
+    readonly property bool sceneTool: true
+    readonly property real jarH: height * 0.21
+    property real jarX: width * 0.5
+    property real jarY: height * 0.7
+    property int caught: 0
+    property real downFor: 0
+    onInteractModeChanged: if (!interactMode) letGo(false)
+    function letGo(up) {
+        for (var i = 0; i < flies.length; i++) {
+            var f = flies[i];
+            if (!f.jar) continue;
+            f.jar = false; f.free = time;
+            if (up) { f.vx = (Math.random() - 0.5) * height * 0.5; f.vy = -height * (0.35 + 0.5 * Math.random()); }
+        }
+        caught = 0;
+    }
 
     function opt(k, d) { return settings && settings[k] !== undefined ? settings[k] : d; }
 
@@ -45,6 +63,7 @@ Item {
     onHeightChanged: if (width > 0 && height > 0 && flies.length === 0) makeFlies()
 
     function tap(x, y) {
+        if (interactMode && caught > 0) { flash = 0.8; letGo(true); return; }
         flash = 1;
         for (var i = 0; i < flies.length; i++) {
             var f = flies[i], dx = f.x - x, dy = f.y - y, d = Math.sqrt(dx * dx + dy * dy) + 1;
@@ -60,8 +79,36 @@ Item {
         var H = height, W = width, near = 0;
         var px = pointer.x, py = pointer.y, hasP = pointerInside && px >= 0;
         var speed = 30 * (H / 768);
+        var jx = 0, jy = 0, JH = jarH, JW = JH * 0.58;
+        if (interactMode) {
+            if (hasP) { jarX = px; jarY = py; }
+            jx = jarX; jy = jarY;
+            downFor = pointerDown && hasP ? downFor + dt : 0;
+        }
+        var catching = downFor > 0.18;
         for (var i = 0; i < flies.length; i++) {
             var f = flies[i], s = speed * f.depth;
+            if (interactMode) {
+                if (f.jar) {                       // inside: buzz around, bump against the glass, travel along
+                    f.lx += f.lvx * dt; f.ly += f.lvy * dt;
+                    f.lvx += (Math.random() - 0.5) * JW * 14 * dt; f.lvy += (Math.random() - 0.5) * JW * 14 * dt;
+                    f.lvx *= 1 - 0.8 * dt; f.lvy *= 1 - 0.8 * dt;
+                    if (Math.abs(f.lx) > JW * 0.5) { f.lx = Math.sign(f.lx) * JW * 0.5; f.lvx *= -0.8; }
+                    if (f.ly > JH * 0.40) { f.ly = JH * 0.40; f.lvy = -Math.abs(f.lvy) * 0.8; }
+                    if (f.ly < -JH * 0.12) { f.ly = -JH * 0.12; f.lvy = Math.abs(f.lvy) * 0.8; }
+                    f.x = jx + f.lx; f.y = jy + f.ly;
+                    continue;
+                }
+                if (catching && !(time - f.free < 1.5)) {
+                    var cx = jx - f.x, cy = jy - JH * 0.42 - f.y, cd = Math.sqrt(cx * cx + cy * cy) + 1;
+                    if (cd < H * 0.42) { var suck = (1 - cd / (H * 0.42)) * H * 3.4; f.vx += cx / cd * suck * dt; f.vy += cy / cd * suck * dt; }
+                    if (Math.abs(f.x - jx) < JW * 0.6 && Math.abs(f.y - jy) < JH * 0.52) {
+                        f.jar = true; caught++;
+                        f.lx = f.x - jx; f.ly = f.y - jy; f.lvx = f.vx * 0.2; f.lvy = Math.abs(f.vy) * 0.2;
+                        continue;
+                    }
+                }
+            }
             // lazy wandering
             f.dir += (Math.sin(time * 0.5 + f.phase * 3) * 1.6 + (Math.random() - 0.5) * 2) * dt;
             var ax = Math.cos(f.dir) * s, ay = Math.sin(f.dir) * s * 0.7;
@@ -71,7 +118,7 @@ Item {
             if (f.x < 0) ax += -f.x * 0.8;
             if (f.x > W) ax -= (f.x - W) * 0.8;
             // drawn to the pointer: circle around it
-            if (hasP) {
+            if (hasP && !interactMode) {
                 var dx = px - f.x, dy = py - f.y, d = Math.sqrt(dx * dx + dy * dy);
                 var reach = H * 0.33;
                 if (d < reach) {
@@ -88,6 +135,7 @@ Item {
             f.vx *= damp; f.vy *= damp;
             f.x += f.vx * dt; f.y += f.vy * dt;
         }
+        if (interactMode) near = caught;
         gathered += (Math.min(1, near / 12) - gathered) * Math.min(1, dt * 2);
         flyList.version++;
         bg.pointer = hasP ? Qt.point(px / W, py / H) : Qt.point(-1, -1);
@@ -96,7 +144,28 @@ Item {
 
     // ---- the night behind them
     ShaderEffect {
+        id: backFx
+        width: Math.max(1, Math.round(sc.width)); height: Math.max(1, Math.round(sc.height))
+        blending: false
+        property real aspect: sc.width / Math.max(1, sc.height)
+        property point res: Qt.point(width, height)
+        property real palette: sc.opt("palette", 0)
+        fragmentShader: Qt.resolvedUrl("../../shaders/nightwood.frag.qsb")
+        onPaletteChanged: backTex.scheduleUpdate()
+        onWidthChanged: backTex.scheduleUpdate()
+        onHeightChanged: backTex.scheduleUpdate()
+    }
+    ShaderEffectSource {                         // drawn once: sky, moon, forest, meadow
+        id: backTex
+        sourceItem: backFx
+        hideSource: true; live: false; smooth: true
+        textureSize: Qt.size(backFx.width, backFx.height)
+        width: 1; height: 1; visible: false
+        Component.onCompleted: scheduleUpdate()
+    }
+    ShaderEffect {
         id: bg
+        property variant backTex: backTex
         width: Math.max(1, Math.round(sc.width * sc.renderScale))
         height: Math.max(1, Math.round(sc.height * sc.renderScale))
         property real time: sc.time
@@ -119,6 +188,14 @@ Item {
         textureSize: Qt.size(bg.width, bg.height)
     }
 
+    // warm light from the jar
+    Image {
+        visible: sc.interactMode && sc.caught > 0
+        source: "firefly.png"
+        width: sc.jarH * 3.4; height: width
+        x: sc.jarX - width / 2; y: sc.jarY - height / 2
+        opacity: Math.min(0.34, 0.03 * sc.caught) * (0.85 + 0.15 * Math.sin(sc.time * 2.1))
+    }
     // ---- the fireflies: one small glow image each (the scene graph batches them)
     Item {
         id: flyList
@@ -141,5 +218,13 @@ Item {
                 scale: 0.75 + 0.35 * Math.max(blink, sc.flash)
             }
         }
+    }
+    Image {
+        visible: sc.interactMode && (sc.pointerInside || sc.caught > 0)
+        source: sc.interactMode ? "tool-jar.png" : ""
+        height: sc.jarH; width: height * 320 / 420
+        smooth: true; mipmap: true
+        x: (sc.pointerInside ? sc.pointer.x : sc.jarX) - width / 2
+        y: (sc.pointerInside ? sc.pointer.y : sc.jarY) - height * 0.55
     }
 }

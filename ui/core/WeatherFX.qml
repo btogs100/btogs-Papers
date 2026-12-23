@@ -39,6 +39,7 @@ Item {
     readonly property bool anything: moving || fogAmt > 0.01 || dimAmt > 0.01 || glass.busy
     readonly property int fps: moving ? Math.min(maxFps, 24) : glass.busy ? Math.min(maxFps, 12) : (fogAmt > 0.01 ? 8 : 1)
 
+    property alias glass: glass
     // water running down the glass (simulated)
     GlassWater {
         id: glass

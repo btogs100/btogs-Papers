@@ -29,7 +29,11 @@ void main() {
     vec2 p = vec2(uv.x * aspect, uv.y);
     vec2 a = vec2(seg.x * aspect, seg.y), b = vec2(seg.z * aspect, seg.w);
     float r = c.r, g = c.g, f = c.b;
-    if (mode > 1.5) {
+    if (mode > 2.5) {
+        // a smoothing board: presses the sand flat
+        float infl = smoothstep(spacing * 3.2, spacing * 2.4, segDist(p, a, b));
+        r = mix(r, 0.0, infl); g = mix(g, 1.0, infl); f *= 1.0 - infl;
+    } else if (mode > 1.5) {
         // a rake with five tines, pulled from a to b
         vec2 dir = b - a;
         dir = length(dir) > 1e-5 ? normalize(dir) : vec2(1.0, 0.0);

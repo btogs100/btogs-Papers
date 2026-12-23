@@ -5,6 +5,7 @@ layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix; float qt_Opacity;
     float time; float aspect; vec2 res; float palette; float amount; float detail; float scrim; float clockY;
+    vec4 ptr;                 // Interactive Mode: x, y (y up), strength, swirl
 };
 //#include common
 
@@ -48,6 +49,12 @@ void main() {
     vec2 uv = vec2(qt_TexCoord0.x, 1.0 - qt_TexCoord0.y);
     vec2 p = vec2(uv.x * aspect, uv.y);
     float t = time * 0.09;
+    if (ptr.z > 0.0) {                 // the pointer stirs the paint
+        vec2 pd = p - vec2(ptr.x * aspect, ptr.y);
+        float k = ptr.z * exp(-dot(pd, pd) * 9.0);
+        float an = k * ptr.w, ca = cos(an), sa = sin(an);
+        p += (mat2(ca, sa, -sa, ca) * pd - pd) - pd * 0.35 * k;
+    }
     p += 0.10 * vec2(sin(p.y * 2.3 + t * 1.3), cos(p.x * 1.9 - t * 1.1));
     p += 0.05 * vec2(sin(p.y * 5.1 - t * 0.7), cos(p.x * 4.3 + t * 0.9));
     vec3 acc = vec3(0.0);

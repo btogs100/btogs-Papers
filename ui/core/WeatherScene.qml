@@ -161,6 +161,7 @@ Item {
     // so separate animations never add up to extra redraws).
     readonly property int wantFps: ready && visible ? fps : 0
 
+    property alias glass: glass
     // water running down the glass (simulated)
     GlassWater {
         id: glass

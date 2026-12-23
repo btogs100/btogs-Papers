@@ -253,6 +253,62 @@ ColumnLayout {
                         values: Catalog.settingsFor(gallery.cfg, gallery.current)
                         onChanged: (key, value) => gallery.setScene(gallery.current.id, key, value)
                     }
+                    // ---- Interactive Mode
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.topMargin: 6
+                        Layout.preferredHeight: playBox.implicitHeight + 28
+                        radius: 10
+                        color: gallery.cfg.interact.enabled ? Qt.alpha(gallery.accent, 0.12) : "#0affffff"
+                        border.width: 1; border.color: gallery.cfg.interact.enabled ? Qt.alpha(gallery.accent, 0.55) : "#1fffffff"
+                        ColumnLayout {
+                            id: playBox
+                            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                            anchors.margins: 14
+                            spacing: 8
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Label { text: "Interactive Mode"; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                                Switch {
+                                    checked: gallery.cfg.interact.enabled
+                                    onToggled: gallery.setSection("interact", "enabled", checked)
+                                }
+                            }
+                            Label {
+                                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.8
+                                text: Catalog.playHint(gallery.current)
+                            }
+                            // what it costs
+                            Rectangle {
+                                readonly property var cost: Catalog.playCost(gallery.cfg, gallery.current)
+                                id: costBox
+                                visible: gallery.cfg.interact.enabled
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: warn.implicitHeight + 18
+                                radius: 8; color: cost.warn ? "#26ffb454" : "#1a5fd08a"; border.width: 1; border.color: cost.warn ? "#66ffb454" : "#4d5fd08a"
+                                Label {
+                                    id: warn
+                                    anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                    anchors.margins: 10
+                                    wrapMode: Text.Wrap
+                                    text: (costBox.cost.warn ? "⚠ " : "✓ ") + costBox.cost.text
+                                }
+                            }
+                            SettingsForm {
+                                visible: gallery.cfg.interact.enabled
+                                Layout.fillWidth: true
+                                schema: Catalog.INTERACT.slice(1)
+                                values: gallery.cfg.interact
+                                onChanged: (key, value) => gallery.setSection("interact", key, value)
+                            }
+                            Label {
+                                visible: gallery.cfg.interact.enabled && gallery.platform !== "gnome"
+                                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6; font.pixelSize: 12
+                                text: gallery.platform === "kde"
+                                      ? "Icons, widgets and the right-click menu work as usual. Dragging on the empty desktop plays with the wallpaper instead of drawing a selection box."
+                                      : "Works where Budgie's desktop icons don't cover the wallpaper."
+                            }
+                        }
+                    }
                     // weather effects for every wallpaper except Live Weather
                     Rectangle {
                         visible: gallery.current.id !== "weather"
@@ -285,7 +341,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Label { text: "Snow & rain physics"; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.fillWidth: true }
                         Button {
-                            text: "Clear snow & refresh effects"
+                            text: "Clear snow && refresh effects"
                             icon.name: "view-refresh"
                             onClicked: gallery.setSection("physics", "clearAt", Date.now())
                             ToolTip.visible: hovered

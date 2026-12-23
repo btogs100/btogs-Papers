@@ -5,7 +5,9 @@ layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix; float qt_Opacity;
     float time; float aspect; vec2 res; float palette; float amount; float detail; float scrim; float clockY;
+    vec4 ptr;                 // Interactive Mode: x, y (y up), strength, unused
 };
+layout(binding = 3) uniform sampler2D backTex;      // mountains, forest, Milky Way (drawn once)
 //#include common
 
 const float LAKE = 0.2;
@@ -15,13 +17,6 @@ void auroraColors(out vec3 lo, out vec3 hi) {
     else if (palette < 1.5) { lo = vec3(0.55, 0.30, 1.00); hi = vec3(1.00, 0.30, 0.70); }
     else if (palette < 2.5) { lo = vec3(0.00, 0.90, 1.00); hi = vec3(1.00, 0.50, 0.12); }
     else { lo = vec3(1.00, 0.35, 0.55); hi = vec3(0.55, 0.35, 1.00); }
-}
-
-float ridge(float x, float seed, float scale) {
-    float a = 1.0 - abs(2.0 * vnoise2(vec2(x * 1.2 * scale, seed)) - 1.0);
-    float b = 1.0 - abs(2.0 * vnoise2(vec2(x * 3.3 * scale, seed + 5.0)) - 1.0);
-    float c = vnoise2(vec2(x * 11.0 * scale, seed + 9.0));
-    return a * a * 0.62 + b * b * 0.26 + c * 0.12;
 }
 
 vec3 scene(vec2 uv, float t, bool refl) {
@@ -55,19 +50,18 @@ vec3 scene(vec2 uv, float t, bool refl) {
         ac += mix(lo, hi, smoothstep(0.0, 0.28, d)) * s * 0.24;
     }
     ac *= amount;
+    // hold the pointer in the sky and the lights gather there
+    if (ptr.z > 0.0) {
+        vec2 pd = (uv - ptr.xy) * vec2(aspect, 0.55);
+        ac *= 1.0 + 1.6 * ptr.z * exp(-dot(pd, pd) * 22.0);
+        ac += mix(lo, hi, clamp((uv.y - ptr.y) * 3.0 + 0.4, 0.0, 1.0)) * 0.10 * ptr.z * exp(-dot(pd, pd) * 30.0);
+    }
     col += ac;
     // glow of the aurora on the horizon haze
     col += lo * 0.04 * amount * smoothstep(0.55, LAKE, uv.y);
 
-    // far mountains (lit faintly by the aurora)
-    float far = LAKE + 0.02 + 0.27 * ridge(p.x * 0.8 + 3.0, 1.0, 0.9);
-    if (uv.y < far) {
-        float snow = smoothstep(far - 0.03, far - 0.005, uv.y) * 0.5;
-        col = vec3(0.025, 0.035, 0.055) + lo * 0.05 * amount + vec3(0.06, 0.07, 0.09) * snow;
-    }
-    // near mountains
-    float near = LAKE + 0.006 + 0.12 * ridge(p.x * 0.6 + 11.0, 4.0, 1.4);
-    if (uv.y < near) col = vec3(0.008, 0.012, 0.02) + lo * 0.012 * amount;
+    vec4 land = texture(backTex, vec2(uv.x, 1.0 - uv.y));
+    col = col * (1.0 - land.a) + land.rgb;
     return col;
 }
 
@@ -81,8 +75,10 @@ void main() {
         // still lake: mirrored, with gentle ripples
         float depth = (LAKE - uv.y) / LAKE;
         vec2 r = vec2(uv.x, LAKE + (LAKE - uv.y) * 2.3);
-        r.x += 0.004 * sin(uv.y * 260.0 + t * 1.3) * (0.4 + depth);
-        r.y += 0.003 * sin(uv.x * 40.0 + uv.y * 120.0 - t * 0.9);
+        // ripples: long and low far away, broader near us, with calm patches between them
+        float calm = 0.35 + 0.9 * vnoise2(vec2(uv.x * 3.0 - t * 0.02, uv.y * 22.0));
+        r.x += 0.0045 * sin(uv.y * 260.0 + t * 1.3) * (0.4 + depth) * calm;
+        r.y += (0.010 * (vnoise2(vec2(uv.x * aspect * 26.0, uv.y * 210.0 - t * 0.7)) - 0.5) * (0.3 + depth)) * calm;
         col = scene(r, t, true) * mix(0.7, 0.4, depth);
         col += vec3(0.02, 0.03, 0.04) * (1.0 - depth);
     }

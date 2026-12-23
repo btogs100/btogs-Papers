@@ -190,3 +190,41 @@ vec4 waterAt(sampler2D w, vec2 uv, vec2 ts, float k) {
     float aa = length(g) * k + 0.004;              // about one screen pixel of soft edge
     return vec4(g * 9.0, smoothstep(T - aa, T + aa, f), clamp((f - T) / 0.6, 0.0, 1.0));
 }
+
+// ---------------------------------------------------------------------------------
+// Landscape helpers for backdrops that are drawn once (so they can afford detail).
+float fbm2(vec2 p) {
+    float s = 0.0, a = 0.5;
+    for (int i = 0; i < 5; i++) { s += a * vnoise2(p); p = p * 2.03 + 17.3; a *= 0.5; }
+    return s;
+}
+// A row of fir trees standing on baseY (y grows downward). Returns coverage of the trees in x,
+// and how far up the tree this point is (0 foot .. 1 tip) in y. px: one pixel in p units.
+vec2 firRow(vec2 p, float baseY, float hmin, float hmax, float density, float seed, float px) {
+    float cw = 1.0 / density, c0 = floor(p.x / cw);
+    vec2 r = vec2(0.0);
+    for (int i = -4; i <= 4; i++) {
+        float c = c0 + float(i);
+        float h = hash12(vec2(c, seed));
+        if (h < 0.05) continue;
+        float cx = (c + 0.1 + 0.8 * hash12(vec2(c, seed + 1.0))) * cw;
+        float th = mix(hmin, hmax, pow(hash12(vec2(c, seed + 2.0)), 1.1));
+        float v = (baseY - p.y) / th;
+        if (v < -0.05 || v > 1.0) continue;
+        float d = p.x - cx + 0.012 * th * sin(v * 9.0 + h * 20.0);
+        float side = d < 0.0 ? 0.0 : 0.5;
+        // boughs: every tier spreads and droops downwards, then steps back in; left and right differ
+        float u = 1.0 - v;
+        float tiers = 9.0 + 5.0 * h;
+        float k = u * tiers + side + 0.35 * vnoise2(vec2(u * 11.0, c + side * 7.0));
+        float tier = fract(k);
+        float len = 0.75 + 0.5 * hash12(vec2(floor(k), c + side * 13.0));
+        float w = th * (0.23 + 0.08 * h) * pow(u, 0.85) * mix(0.40, 1.0, tier * tier) * len;
+        w += th * 0.012 * (vnoise2(vec2(p.y / th * 150.0, c + side)) - 0.5);      // needles
+        w = max(w, th * 0.006 * u);
+        if (v < 0.05) w = th * 0.012;                                             // trunk
+        float m = smoothstep(px, -px, abs(d) - w);
+        if (m > r.x) r = vec2(m, v);
+    }
+    return r;
+}

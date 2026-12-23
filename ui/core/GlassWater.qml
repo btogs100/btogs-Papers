@@ -25,12 +25,43 @@ Item {
     property var drops: []
     property real spawnDebt: 0
 
+    // ---- Interactive Mode: a finger wipes the glass from (x0, y0) to (x1, y1), in screen pixels.
+    // The water it pushes along gathers at the finger and runs down in heavy drops.
+    property bool fogged: false            // also keep a picture of where the fog was wiped
+    readonly property alias wipeField: wipeField
+    property var strokes: []
+    property real carry: 0
+    property bool marks: false
+    property real fadeAcc: 0
+    function wipe(x0, y0, x1, y1) {
+        var kx = simW / Math.max(1, viewW), ky = simH / Math.max(1, viewH);
+        x0 *= kx; x1 *= kx; y0 *= ky; y1 *= ky;
+        var dx = x1 - x0, dy = y1 - y0, L = Math.max(1e-4, dx * dx + dy * dy), R = 6.5 * u, list = drops;
+        for (var i = 0; i < list.length; i++) {
+            var d = list[i], t = Math.max(0, Math.min(1, ((d.x - x0) * dx + (d.y - y0) * dy) / L));
+            var ex = d.x - x0 - dx * t, ey = d.y - y0 - dy * t;
+            if (ex * ex + ey * ey < R * R) { carry += d.r * d.r * d.r; d.r = 0; }
+        }
+        drops = list.filter(function (d) { return d.r > 0; });
+        var full = Math.pow(3.7 * u, 3);
+        if (carry > full) { shed(x1, y1 + R * 1.1, full); carry -= full; }
+        wipeX = x1; wipeY = y1 + R * 1.1;
+        if (fogged) { strokes.push([x0, y0, x1, y1]); marks = true; wipeField.requestPaint(); }
+        field.requestPaint();
+    }
+    property real wipeX: 0
+    property real wipeY: 0
+    function shed(x, y, vol) { drops.push({ x: x, y: y, r: Math.cbrt(vol), vy: 0, pin: 0, dist: 0, s: rnd() * 6.28 }); }
+    function wipeEnd() { if (carry > Math.pow(0.8 * u, 3)) shed(wipeX, wipeY, carry); carry = 0; }
+
     function clear() { drops = []; field.requestPaint(); }
 
     function rnd() { return Math.random(); }
 
     function advance(dt) {
         dt = Math.min(0.12, dt);
+        // wiped glass slowly fogs up again
+        if (marks) { fadeAcc += dt; if (fadeAcc > 1) wipeField.requestPaint(); }
         if (!busy) return;
         var U = u, list = drops, W = simW, H = simH;
         var rSlide = 2.6 * U, g = 46 * U;
@@ -124,6 +155,36 @@ Item {
         }
         drops = out;
         field.requestPaint();
+    }
+
+    Canvas {
+        id: wipeField
+        x: -width - 8
+        y: gw.simH + 8
+        width: gw.fogged ? gw.simW : 1
+        height: gw.fogged ? gw.simH : 1
+        renderStrategy: Canvas.Immediate
+        renderTarget: Canvas.Image
+        onPaint: {
+            var ctx = getContext("2d");
+            if (gw.fadeAcc > 1) {
+                ctx.globalCompositeOperation = "destination-out";
+                ctx.fillStyle = "rgba(0,0,0," + Math.min(1, gw.fadeAcc * 0.028).toFixed(3) + ")";
+                ctx.fillRect(0, 0, width, height);
+                gw.fadeAcc = 0;
+            }
+            ctx.globalCompositeOperation = "source-over";
+            ctx.lineCap = "round";
+            for (var i = 0; i < gw.strokes.length; i++) {
+                var s = gw.strokes[i];
+                for (var k = 0; k < 2; k++) {        // a soft-edged fingertip
+                    ctx.strokeStyle = k ? "rgba(255,255,255,1)" : "rgba(255,255,255,0.45)";
+                    ctx.lineWidth = (k ? 8 : 11.5) * gw.u;
+                    ctx.beginPath(); ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2] + 0.01, s[3]); ctx.stroke();
+                }
+            }
+            gw.strokes = [];
+        }
     }
 
     // The field texture. It must be "visible" for its texture to exist, so it sits just

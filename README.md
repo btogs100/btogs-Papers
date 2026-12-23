@@ -22,6 +22,13 @@ built to barely touch performance on a 4 GB, 1.1 GHz Chromebook.
     (`sudo apt install qml6-module-qtwebengine`, Arch: `sudo pacman -S qt6-webengine`) and is heavier than the built-ins.
   - Pointer support: KDE (always; icons, selection and menus keep working), Ubuntu (through the GNOME extension),
     Budgie (only where Budgie's desktop icons don't cover the wallpaper; otherwise they animate on their own)
+- **Interactive Mode** (off by default; the gallery warns you where it costs performance):
+  - **Snow**, on any wallpaper with snow: scoop it up, roll it bigger, throw it at your icons to knock their snow off,
+    or stack balls into a snowman
+  - **Rain**: drag to wipe the drops off the glass; on Rainy Window you can draw in the fog
+  - **Zen Garden**: a wooden rake or smoothing board, and stones you can carry around
+  - **Koi Pond**: sprinkle fish food. **Fireflies**: catch them in a jar. **Aurora**: gather the lights, shooting stars. **Fluid**: stir the colors
+  - On KDE, icons, widgets and menus keep working; dragging on the empty desktop plays instead of selecting
 - **Your own**: videos, GIFs, animated WebP, pictures
 - **Weather effects on any wallpaper**: rain, snow, fog and lightning layered over Aurora, Fluid, Rainy Window
   or your own videos, either **synced to the real weather in your area** or a fixed weather
